@@ -10,6 +10,7 @@ export interface Post {
   readTime: string;
   published: boolean;
   views: number;
+  likes?: number;
   createdAt: string;
   updatedAt: string;
 }

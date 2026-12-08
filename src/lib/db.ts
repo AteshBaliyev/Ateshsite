@@ -276,6 +276,7 @@ export async function savePost(
 
   let existingCreatedAt = now;
   let existingViews = post.views ?? 0;
+  let existingLikes = post.likes ?? 0;
 
   try {
     const db = getFirestoreDb();
@@ -285,6 +286,7 @@ export async function savePost(
         const existingData = existingSnap.data() as Post;
         existingCreatedAt = existingData.createdAt || now;
         existingViews = existingData.views ?? existingViews;
+        existingLikes = existingData.likes ?? existingLikes;
       }
     }
 
@@ -292,6 +294,7 @@ export async function savePost(
       ...post,
       id,
       views: existingViews,
+      likes: existingLikes,
       createdAt: existingCreatedAt,
       updatedAt: now,
     };
@@ -531,4 +534,50 @@ export async function deleteContactMessage(id: string): Promise<boolean> {
   } catch (error) {
     throw new Error(formatFirestoreError(error));
   }
+}
+
+/**
+ * Increments or decrements a blog post's likes in Firestore and local fallback.
+ */
+export async function togglePostLike(id: string, delta: 1 | -1): Promise<number> {
+  try {
+    const db = getFirestoreDb();
+    const docRef = doc(db, COLLECTIONS.POSTS, id);
+    const snap = await getDoc(docRef);
+
+    if (snap.exists()) {
+      const current = snap.data() as Post;
+      const nextLikes = Math.max(0, (current.likes || 0) + delta);
+      await setDoc(
+        docRef,
+        stripUndefined({ ...current, id, likes: nextLikes } as unknown as Record<string, unknown>)
+      );
+      mirrorLocalDb((dbData) => ({
+        ...dbData,
+        posts: dbData.posts.map((p) => (p.id === id ? { ...p, likes: nextLikes } : p)),
+      }));
+      return nextLikes;
+    }
+  } catch (error) {
+    console.warn('Firestore like fallback:', formatFirestoreError(error));
+  }
+
+  // Fallback to local mirror if Firestore isn't enabled yet
+  let fallbackLikes = 0;
+  mirrorLocalDb((dbData) => ({
+    ...dbData,
+    posts: dbData.posts.map((p) => {
+      if (p.id === id) {
+        fallbackLikes = Math.max(0, (p.likes || 0) + delta);
+        return { ...p, likes: fallbackLikes };
+      }
+      return p;
+    }),
+  }));
+
+  if (fallbackLikes === 0) {
+    const localPost = readLocalDb().posts.find((p) => p.id === id);
+    fallbackLikes = localPost ? Math.max(0, (localPost.likes || 0) + delta) : Math.max(0, delta);
+  }
+  return fallbackLikes;
 }

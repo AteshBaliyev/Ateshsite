@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { Trophy, Award, MessageSquare, Send, ArrowRight, Bot, Cpu, Layers } from 'lucide-react';
+import { Trophy, Award, MessageSquare, Send, ArrowRight, Bot, Cpu, Layers, Newspaper } from 'lucide-react';
 import { InstagramIcon } from '@/components/Icons';
 import TypewriterHeadline from '@/components/TypewriterHeadline';
 import { useLanguage } from '@/context/LanguageContext';
@@ -104,6 +104,16 @@ export default function Hero() {
                 <InstagramIcon className="w-3.5 h-3.5 text-pink-400" />
                 <span>{t.hero.ctaInstagram}</span>
               </a>
+
+              {/* Direct News Portal / Blog Pill */}
+              <Link
+                href="/bloq"
+                prefetch={true}
+                className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-amber-500/15 border border-amber-500/40 hover:border-amber-400 text-amber-300 hover:text-amber-200 text-xs font-bold transition shadow-sm"
+              >
+                <Newspaper className="w-3.5 h-3.5 text-amber-400" />
+                <span>{t.nav.blog}</span>
+              </Link>
             </div>
           </div>
 

@@ -98,6 +98,18 @@ export default async function HomePage() {
               Bondify Telegram Mini App (@BondifyAppBot), and GlowSnake.io.
             </p>
           </div>
+
+          <h3>Latest Published Blog Articles (Atəş Balıyev Bloq &amp; Xəbər Portalı)</h3>
+          <ul>
+            {posts
+              .filter((p) => p.published !== false)
+              .map((post) => (
+                <li key={post.id}>
+                  <a href={`/bloq/${post.slug}`}>{post.title}</a> ({post.category}) — {post.excerpt}{' '}
+                  [Tags: {(post.tags || []).join(', ')}]
+                </li>
+              ))}
+          </ul>
         </article>
       </section>
 

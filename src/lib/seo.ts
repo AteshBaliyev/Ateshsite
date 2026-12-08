@@ -228,29 +228,153 @@ export function generateWebSiteJsonLd() {
   };
 }
 
+/**
+ * Transliterates Azerbaijani characters and generates clean URL-safe tag slugs.
+ */
+export function slugifyTag(tag: string): string {
+  const charMap: Record<string, string> = {
+    ə: 'e',
+    Ə: 'e',
+    ş: 's',
+    Ş: 's',
+    ç: 'c',
+    Ç: 'c',
+    ö: 'o',
+    Ö: 'o',
+    ü: 'u',
+    Ü: 'u',
+    ğ: 'g',
+    Ğ: 'g',
+    ı: 'i',
+    İ: 'i',
+  };
+
+  return tag
+    .split('')
+    .map((ch) => charMap[ch] || ch)
+    .join('')
+    .toLowerCase()
+    .trim()
+    .replace(/&/g, 've')
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '');
+}
+
 export function generateArticleJsonLd(post: Post) {
+  const articleUrl = `${SITE_CONFIG.url}/bloq/${post.slug}`;
+  const wordCount = post.content ? post.content.trim().split(/\s+/).length : 0;
+
   return {
     '@context': 'https://schema.org',
-    '@type': 'BlogPosting',
-    headline: post.title,
-    description: post.excerpt,
-    image: post.coverImage,
-    datePublished: post.createdAt,
-    dateModified: post.updatedAt,
+    '@graph': [
+      {
+        '@type': 'BlogPosting',
+        '@id': `${articleUrl}#article`,
+        headline: post.title,
+        name: post.title,
+        description: post.excerpt,
+        articleBody: post.content,
+        wordCount,
+        articleSection: post.category,
+        inLanguage: 'az',
+        isAccessibleForFree: true,
+        image: {
+          '@type': 'ImageObject',
+          url: post.coverImage,
+          contentUrl: post.coverImage,
+          caption: `${post.title} — Atəş Balıyev (Atesh Studio)`,
+        },
+        datePublished: post.createdAt,
+        dateModified: post.updatedAt || post.createdAt,
+        author: {
+          '@type': 'Person',
+          '@id': `${SITE_CONFIG.url}/#person`,
+          name: 'Atəş Balıyev (Atesh Baliyev)',
+          url: SITE_CONFIG.url,
+        },
+        publisher: {
+          '@type': 'Organization',
+          '@id': `${SITE_CONFIG.url}/#atesh-studio`,
+          name: 'Atesh Studio',
+          logo: {
+            '@type': 'ImageObject',
+            url: `${SITE_CONFIG.url}/images/logo.png`,
+          },
+        },
+        mainEntityOfPage: {
+          '@type': 'WebPage',
+          '@id': articleUrl,
+        },
+        keywords: post.tags.join(', '),
+        about: post.tags.map((tag) => ({
+          '@type': 'Thing',
+          name: tag,
+          url: `${SITE_CONFIG.url}/bloq/etiket/${slugifyTag(tag)}`,
+        })),
+      },
+      {
+        '@type': 'BreadcrumbList',
+        '@id': `${articleUrl}#breadcrumb`,
+        itemListElement: [
+          {
+            '@type': 'ListItem',
+            position: 1,
+            name: 'Ana Səhifə',
+            item: SITE_CONFIG.url,
+          },
+          {
+            '@type': 'ListItem',
+            position: 2,
+            name: 'Bloq & Xəbərlər',
+            item: `${SITE_CONFIG.url}/bloq`,
+          },
+          {
+            '@type': 'ListItem',
+            position: 3,
+            name: post.title,
+            item: articleUrl,
+          },
+        ],
+      },
+    ],
+  };
+}
+
+export function generateBlogCollectionJsonLd(posts: Post[], pageUrl = `${SITE_CONFIG.url}/bloq`, title = 'Atəş Balıyev — Texnologiya Bloqu və Xəbər Portalı') {
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'Blog',
+    '@id': `${pageUrl}#blog`,
+    url: pageUrl,
+    name: title,
+    description:
+      'Atəş Balıyevdən süni intellekt, mobil tətbiqlər, Vibe Coding, n8n avtomatlaşdırma və AI SEO haqqında məqalələr.',
+    inLanguage: ['az', 'en', 'ru'],
     author: {
       '@type': 'Person',
-      name: 'Atəş Balıyev',
+      '@id': `${SITE_CONFIG.url}/#person`,
+      name: 'Atəş Balıyev (Atesh Baliyev)',
       url: SITE_CONFIG.url,
     },
     publisher: {
       '@type': 'Organization',
-      name: 'Prime Media Group',
+      '@id': `${SITE_CONFIG.url}/#atesh-studio`,
+      name: 'Atesh Studio',
     },
-    mainEntityOfPage: {
-      '@type': 'WebPage',
-      '@id': `${SITE_CONFIG.url}/bloq/${post.slug}`,
-    },
-    keywords: post.tags.join(', '),
+    blogPost: posts.map((post) => ({
+      '@type': 'BlogPosting',
+      headline: post.title,
+      url: `${SITE_CONFIG.url}/bloq/${post.slug}`,
+      datePublished: post.createdAt,
+      dateModified: post.updatedAt || post.createdAt,
+      image: post.coverImage,
+      keywords: post.tags.join(', '),
+      description: post.excerpt,
+      author: {
+        '@type': 'Person',
+        name: 'Atəş Balıyev',
+      },
+    })),
   };
 }
 

@@ -125,6 +125,19 @@ export interface TranslationSchema {
     subtitle: string;
     readArticle: string;
     minRead: string;
+    searchPlaceholder: string;
+    allCategories: string;
+    featuredBadge: string;
+    latestUpdates: string;
+    like: string;
+    liked: string;
+    noResults: string;
+    clearFilters: string;
+    portalHeading: string;
+    viewsLabel: string;
+    tagsLabel: string;
+    relatedTitle: string;
+    allPostsBtn: string;
   };
   contact: {
     badge: string;
@@ -310,11 +323,24 @@ export const translations: Record<Locale, TranslationSchema> = {
       published: 'Published',
     },
     blog: {
-      badge: 'Engineering Articles & Insights',
+      badge: 'News & Tech Portal',
       title: 'Deep-Dives on AI, Architecture & Systems',
       subtitle: 'Articles on Vibe Coding, n8n workflows, Next.js optimization, and hackathon execution.',
       readArticle: 'Read Full Article',
       minRead: 'min read',
+      searchPlaceholder: 'Search articles, topics, or #tags...',
+      allCategories: 'All News',
+      featuredBadge: 'Featured Story',
+      latestUpdates: 'Latest Dispatches',
+      like: 'Like',
+      liked: 'Liked',
+      noResults: 'No articles match your search.',
+      clearFilters: 'Reset filters',
+      portalHeading: 'Atesh News & Tech Portal',
+      viewsLabel: 'views',
+      tagsLabel: 'Topics & Tags',
+      relatedTitle: 'Related Articles',
+      allPostsBtn: 'Open Full News Portal',
     },
     contact: {
       badge: 'Direct Collaboration',
@@ -500,11 +526,24 @@ export const translations: Record<Locale, TranslationSchema> = {
       published: 'Paylaşılma',
     },
     blog: {
-      badge: 'Məqalələr və Analizlər',
-      title: 'Süni İntellekt, Memarlıq və Sistem Mühəndisliyi',
+      badge: 'Xəbər və Bloq Portalı',
+      title: 'Süni İntellekt, Memarlıq və Texnologiya',
       subtitle: 'Vibe Coding, n8n iş axınları, Next.js və texnoloji arxitektura üzrə peşəkar məqalələr.',
       readArticle: 'Məqaləni Oxu',
       minRead: 'dəq oxuma',
+      searchPlaceholder: 'Məqalə, mövzu və ya #etiket axtar...',
+      allCategories: 'Bütün Yazılar',
+      featuredBadge: 'Önə Çıxan Yazı',
+      latestUpdates: 'Son Paylaşımlar',
+      like: 'Bəyən',
+      liked: 'Bəyənildi',
+      noResults: 'Axtarışınıza uyğun məqalə tapılmadı.',
+      clearFilters: 'Filtri təmizlə',
+      portalHeading: 'Atesh Xəbər və Bloq Portalı',
+      viewsLabel: 'baxış',
+      tagsLabel: 'Mövzular və Etiketlər',
+      relatedTitle: 'Oxşar Yazılar',
+      allPostsBtn: 'Bütün Xəbər Portalına Keç',
     },
     contact: {
       badge: 'Birbaşa Əməkdaşlıq',
@@ -690,11 +729,24 @@ export const translations: Record<Locale, TranslationSchema> = {
       published: 'Дата публикации',
     },
     blog: {
-      badge: 'Статьи и Аналитика',
-      title: 'Искусственный Интеллект, Архитектура и Инженерия',
+      badge: 'Портал Новостей и Блога',
+      title: 'Искусственный Интеллект, Архитектура и Технологии',
       subtitle: 'Профессиональные материалы по Vibe Coding, рабочим процессам n8n, Next.js и хакатонам.',
       readArticle: 'Читать Статью',
       minRead: 'мин чтения',
+      searchPlaceholder: 'Поиск статей, тем или #тегов...',
+      allCategories: 'Все Статьи',
+      featuredBadge: 'Главное',
+      latestUpdates: 'Последние Публикации',
+      like: 'Нравится',
+      liked: 'Понравилось',
+      noResults: 'По вашему запросу статьи не найдены.',
+      clearFilters: 'Сбросить фильтры',
+      portalHeading: 'Портал Новостей и Блога Atesh',
+      viewsLabel: 'просмотров',
+      tagsLabel: 'Темы и Теги',
+      relatedTitle: 'Похожие Статьи',
+      allPostsBtn: 'Открыть Весь Блог',
     },
     contact: {
       badge: 'Сотрудничество',

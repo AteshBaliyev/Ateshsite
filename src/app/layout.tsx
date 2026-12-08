@@ -97,6 +97,12 @@ export default function RootLayout({
         <link rel="apple-touch-icon" href="/images/logo.png" />
         <link rel="llms-txt" href="/llms.txt" type="text/markdown" />
         <link rel="llms-full-txt" href="/llms-full.txt" type="text/markdown" />
+        <link
+          rel="alternate"
+          type="application/rss+xml"
+          title="Atəş Balıyev — Bloq &amp; Texnologiya Xəbər Portalı RSS"
+          href="https://atesh.site/rss.xml"
+        />
         <meta
           name="google-site-verification"
           content="ErBL6ptNw5DG-_9J7JcRlkrWsudiigoUNaYVADx1LL4"
