@@ -100,7 +100,7 @@ export default function RootLayout({
         <link
           rel="alternate"
           type="application/rss+xml"
-          title="Atəş Balıyev — Bloq &amp; Texnologiya Xəbər Portalı RSS"
+          title="Atəş Bloq — Atəş Balıyev RSS"
           href="https://atesh.site/rss.xml"
         />
         <meta

@@ -36,9 +36,15 @@ import {
   AlertTriangle,
   Database,
   Loader2,
+  Eye,
+  Heart,
+  Link2,
+  Calendar,
 } from 'lucide-react';
 import { YouTubeIcon } from '@/components/Icons';
 import AdminImageField from '@/components/AdminImageField';
+import { slugifyText } from '@/lib/seo';
+import { bakuDatetimeLocalToIso, formatBlogDate, toBakuDatetimeLocal } from '@/lib/date';
 
 interface AdminDashboardProps {
   initialPosts: Post[];
@@ -86,8 +92,9 @@ export default function AdminDashboard({
   // Modal states
   const [postModalOpen, setPostModalOpen] = useState(false);
   const [editingPost, setEditingPost] = useState<
-    (Partial<Omit<Post, 'tags'>> & { tags?: string[] | string }) | null
+    (Partial<Omit<Post, 'tags'>> & { tags?: string[] | string; dateLocal?: string }) | null
   >(null);
+  const [slugManuallyEdited, setSlugManuallyEdited] = useState(false);
 
   const [projectModalOpen, setProjectModalOpen] = useState(false);
   const [editingProject, setEditingProject] = useState<
@@ -244,17 +251,36 @@ export default function AdminDashboard({
     router.refresh();
   };
 
+  const handleCopyPostLink = async (slug: string) => {
+    const url = `https://www.atesh.site/bloq/${slug}`;
+    try {
+      await navigator.clipboard.writeText(url);
+      setCopiedPath(`post-${slug}`);
+      showNotice(`Bloq linki kopyalandı: ${url}`);
+      setTimeout(() => setCopiedPath(null), 2500);
+    } catch {
+      alert('Link kopyalana bilmədi');
+    }
+  };
+
   // POST CRUD
   const handleSavePost = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!editingPost?.title || !editingPost?.slug) return;
+    if (!editingPost?.title) return;
     setLoading(true);
+
+    const normalizedSlug = slugifyText(editingPost.slug || editingPost.title);
+    const isoDate = editingPost.dateLocal ? bakuDatetimeLocalToIso(editingPost.dateLocal) : undefined;
 
     try {
       const res = await fetch('/api/admin/posts', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(editingPost),
+        body: JSON.stringify({
+          ...editingPost,
+          slug: normalizedSlug,
+          createdAt: isoDate || editingPost.createdAt,
+        }),
       });
 
       const data = await res.json();
@@ -689,10 +715,16 @@ export default function AdminDashboard({
         {/* TAB 1: POSTS */}
         {activeTab === 'posts' && (
           <div className="space-y-4">
-            <div className="flex items-center justify-between">
-              <h2 className="text-lg font-bold text-white">Bloq Məqalələri (Firestore)</h2>
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h2 className="text-lg font-bold text-white">Atəş Bloq Yazıları (Firestore)</h2>
+                <p className="text-[11px] text-slate-400">
+                  Admin paneldə yalnız həqiqi ziyarətçi izlənmələri və real bəyənmələr göstərilir.
+                </p>
+              </div>
               <button
                 onClick={() => {
+                  setSlugManuallyEdited(false);
                   setEditingPost({
                     title: '',
                     slug: '',
@@ -703,6 +735,7 @@ export default function AdminDashboard({
                     tags: ['AI', 'Automation'],
                     readTime: '5 dəqiqə',
                     published: true,
+                    dateLocal: toBakuDatetimeLocal(),
                   });
                   setPostModalOpen(true);
                 }}
@@ -714,56 +747,107 @@ export default function AdminDashboard({
             </div>
 
             <div className="grid grid-cols-1 gap-3">
-              {posts.map((post) => (
-                <div
-                  key={post.id}
-                  className="card-luxury p-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4"
-                >
-                  <div className="flex items-start gap-4">
-                    {post.coverImage && (
-                      <div className="w-20 h-14 rounded-lg overflow-hidden border border-slate-800 shrink-0 bg-slate-900 hidden sm:block">
-                        {/* eslint-disable-next-line @next/next/no-img-element */}
-                        <img
-                          src={post.coverImage}
-                          alt={post.title}
-                          className="w-full h-full object-cover"
-                        />
+              {posts.map((post) => {
+                const postUrl = `https://www.atesh.site/bloq/${post.slug}`;
+                const isCopied = copiedPath === `post-${post.slug}`;
+                return (
+                  <div
+                    key={post.id}
+                    className="card-luxury p-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4"
+                  >
+                    <div className="flex items-start gap-4 min-w-0 flex-1">
+                      {post.coverImage && (
+                        <div className="w-20 h-14 rounded-lg overflow-hidden border border-slate-800 shrink-0 bg-slate-900 hidden sm:block">
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
+                          <img
+                            src={post.coverImage}
+                            alt={post.title}
+                            className="w-full h-full object-cover"
+                          />
+                        </div>
+                      )}
+                      <div className="space-y-1.5 min-w-0 flex-1">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="badge-gold text-[10px] px-2 py-0.5 rounded-full font-bold">
+                            {post.category}
+                          </span>
+                          <span className="text-[11px] text-slate-400 flex items-center gap-1">
+                            <Calendar className="w-3 h-3 text-amber-400/80" />
+                            {formatBlogDate(post.createdAt, 'az', 'short')}
+                          </span>
+                          <span className="text-[11px] text-slate-400">• {post.readTime}</span>
+                          <span className="inline-flex items-center gap-1 text-[11px] px-2 py-0.5 rounded-md bg-sky-500/10 border border-sky-500/25 text-sky-300 font-semibold">
+                            <Eye className="w-3 h-3" />
+                            Real Baxış: {post.realViews ?? 0}
+                          </span>
+                          <span className="inline-flex items-center gap-1 text-[11px] px-2 py-0.5 rounded-md bg-rose-500/10 border border-rose-500/25 text-rose-300 font-semibold">
+                            <Heart className="w-3 h-3" />
+                            Real Bəyənmə: {post.realLikes ?? 0}
+                          </span>
+                        </div>
+                        <h3 className="font-bold text-white text-base">{post.title}</h3>
+                        <p className="text-xs text-slate-400 line-clamp-1">{post.excerpt}</p>
+                        <div className="flex flex-wrap items-center gap-2 pt-0.5">
+                          <a
+                            href={`/bloq/${post.slug}`}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="text-[11px] text-amber-400/90 hover:text-amber-300 font-mono truncate max-w-full underline underline-offset-2"
+                          >
+                            {postUrl}
+                          </a>
+                          <button
+                            type="button"
+                            onClick={() => handleCopyPostLink(post.slug)}
+                            className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-[10px] text-slate-200 transition"
+                            title="Paylaşım linkini kopyala"
+                          >
+                            {isCopied ? (
+                              <Check className="w-3 h-3 text-emerald-400" />
+                            ) : (
+                              <Link2 className="w-3 h-3 text-amber-400" />
+                            )}
+                            <span>{isCopied ? 'Kopyalandı' : 'Linki Kopyala'}</span>
+                          </button>
+                        </div>
                       </div>
-                    )}
-                    <div className="space-y-1">
-                      <div className="flex items-center gap-2">
-                        <span className="badge-gold text-[10px] px-2 py-0.5 rounded-full font-bold">
-                          {post.category}
-                        </span>
-                        <span className="text-[11px] text-slate-400">{post.readTime}</span>
-                      </div>
-                      <h3 className="font-bold text-white text-base">{post.title}</h3>
-                      <p className="text-xs text-slate-400 line-clamp-1">{post.excerpt}</p>
-                      <p className="text-[10px] text-amber-400/80">Slug: /bloq/{post.slug}</p>
+                    </div>
+
+                    <div className="flex items-center gap-2 shrink-0">
+                      <a
+                        href={`/bloq/${post.slug}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="p-2 rounded-lg bg-slate-800 text-slate-200 hover:text-amber-400 hover:bg-slate-700 transition"
+                        title="Bloq səhifəsini aç"
+                      >
+                        <ExternalLink className="w-4 h-4" />
+                      </a>
+                      <button
+                        onClick={() => {
+                          setSlugManuallyEdited(true);
+                          setEditingPost({
+                            ...post,
+                            dateLocal: toBakuDatetimeLocal(post.createdAt),
+                          });
+                          setPostModalOpen(true);
+                        }}
+                        className="p-2 rounded-lg bg-slate-800 text-slate-200 hover:text-amber-400 hover:bg-slate-700 transition"
+                        title="Redaktə et"
+                      >
+                        <Edit className="w-4 h-4" />
+                      </button>
+                      <button
+                        onClick={() => handleDeletePost(post.id)}
+                        className="p-2 rounded-lg bg-red-950/40 text-red-400 border border-red-500/30 hover:bg-red-900/50 transition"
+                        title="Sil"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
                     </div>
                   </div>
-
-                  <div className="flex items-center gap-2 shrink-0">
-                    <button
-                      onClick={() => {
-                        setEditingPost(post);
-                        setPostModalOpen(true);
-                      }}
-                      className="p-2 rounded-lg bg-slate-800 text-slate-200 hover:text-amber-400 hover:bg-slate-700 transition"
-                      title="Redaktə et"
-                    >
-                      <Edit className="w-4 h-4" />
-                    </button>
-                    <button
-                      onClick={() => handleDeletePost(post.id)}
-                      className="p-2 rounded-lg bg-red-950/40 text-red-400 border border-red-500/30 hover:bg-red-900/50 transition"
-                      title="Sil"
-                    >
-                      <Trash2 className="w-4 h-4" />
-                    </button>
-                  </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
           </div>
         )}
@@ -1162,22 +1246,73 @@ export default function AdminDashboard({
                   type="text"
                   required
                   value={editingPost.title || ''}
-                  onChange={(e) => setEditingPost({ ...editingPost, title: e.target.value })}
+                  onChange={(e) => {
+                    const nextTitle = e.target.value;
+                    setEditingPost((prev) =>
+                      prev
+                        ? {
+                            ...prev,
+                            title: nextTitle,
+                            slug: slugManuallyEdited ? prev.slug : slugifyText(nextTitle),
+                          }
+                        : prev
+                    );
+                  }}
                   className="w-full px-3 py-2 rounded-lg bg-[#090b14] border border-slate-700 text-white text-sm"
                 />
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-semibold text-slate-300 mb-1">Slug *</label>
+                  <label className="block text-xs font-semibold text-slate-300 mb-1">
+                    URL Slug (Avtomatik) *
+                  </label>
                   <input
                     type="text"
                     required
                     value={editingPost.slug || ''}
-                    onChange={(e) => setEditingPost({ ...editingPost, slug: e.target.value })}
-                    className="w-full px-3 py-2 rounded-lg bg-[#090b14] border border-slate-700 text-white text-sm"
+                    onChange={(e) => {
+                      setSlugManuallyEdited(true);
+                      setEditingPost({ ...editingPost, slug: e.target.value });
+                    }}
+                    placeholder="nextjs-app-router-ve-ai-seo"
+                    className="w-full px-3 py-2 rounded-lg bg-[#090b14] border border-slate-700 text-white text-sm font-mono"
                   />
                 </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-300 mb-1">
+                    Dərc Tarixi (Bakı vaxtı)
+                  </label>
+                  <input
+                    type="datetime-local"
+                    value={editingPost.dateLocal || ''}
+                    onChange={(e) => setEditingPost({ ...editingPost, dateLocal: e.target.value })}
+                    className="w-full px-3 py-2 rounded-lg bg-[#090b14] border border-slate-700 text-white text-sm font-mono"
+                  />
+                </div>
+              </div>
+
+              {/* Live URL Preview Strip */}
+              <div className="px-3 py-2 rounded-xl bg-[#070910] border border-amber-500/20 flex items-center justify-between gap-2 text-[11px]">
+                <span className="text-slate-400 shrink-0">Sayt Linki:</span>
+                <span className="text-amber-300 font-mono truncate flex-1">
+                  https://www.atesh.site/bloq/{slugifyText(editingPost.slug || editingPost.title || '') || 'yazinin-linki'}
+                </span>
+                {(editingPost.slug || editingPost.title) && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      handleCopyPostLink(slugifyText(editingPost.slug || editingPost.title || ''))
+                    }
+                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-slate-800 text-slate-200 hover:text-amber-300 shrink-0"
+                  >
+                    <Copy className="w-3 h-3" />
+                    <span>Kopyala</span>
+                  </button>
+                )}
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="block text-xs font-semibold text-slate-300 mb-1">Kateqoriya</label>
                   <input

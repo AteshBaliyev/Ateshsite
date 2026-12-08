@@ -64,9 +64,9 @@ export default function PostLikeButton({
       });
 
       if (res.ok) {
-        const data = (await res.json()) as { likes?: number };
-        if (typeof data.likes === 'number') {
-          setLikes(data.likes);
+        const data = (await res.json()) as { publicLikes?: number; realLikes?: number };
+        if (typeof data.publicLikes === 'number') {
+          setLikes(data.publicLikes);
         }
       }
     } catch {

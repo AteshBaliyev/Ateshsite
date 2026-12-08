@@ -20,6 +20,7 @@ import {
 } from '@/types';
 import { initialPosts, initialProjects, initialVideos } from '@/data/initialData';
 import { firebaseConfig, getFirestoreDb } from '@/lib/firebase';
+import { getPublicPostMetrics } from '@/lib/postMetrics';
 
 const DATA_DIR = path.join(process.cwd(), 'data');
 const DB_FILE_PATH = path.join(DATA_DIR, 'database.json');
@@ -269,14 +270,16 @@ export async function getPostBySlug(slug: string): Promise<Post | null> {
 }
 
 export async function savePost(
-  post: Omit<Post, 'id' | 'createdAt' | 'updatedAt'> & { id?: string }
+  post: Omit<Post, 'id' | 'createdAt' | 'updatedAt'> & { id?: string; createdAt?: string }
 ): Promise<Post> {
   const now = new Date().toISOString();
   const id = post.id || `post-${Date.now()}-${Math.random().toString(36).substring(2, 7)}`;
 
-  let existingCreatedAt = now;
+  let existingCreatedAt = post.createdAt || now;
   let existingViews = post.views ?? 0;
   let existingLikes = post.likes ?? 0;
+  let existingRealViews = post.realViews ?? 0;
+  let existingRealLikes = post.realLikes ?? 0;
 
   try {
     const db = getFirestoreDb();
@@ -284,9 +287,11 @@ export async function savePost(
       const existingSnap = await getDoc(doc(db, COLLECTIONS.POSTS, post.id));
       if (existingSnap.exists()) {
         const existingData = existingSnap.data() as Post;
-        existingCreatedAt = existingData.createdAt || now;
+        existingCreatedAt = post.createdAt || existingData.createdAt || now;
         existingViews = existingData.views ?? existingViews;
         existingLikes = existingData.likes ?? existingLikes;
+        existingRealViews = existingData.realViews ?? existingRealViews;
+        existingRealLikes = existingData.realLikes ?? existingRealLikes;
       }
     }
 
@@ -295,6 +300,8 @@ export async function savePost(
       id,
       views: existingViews,
       likes: existingLikes,
+      realViews: existingRealViews,
+      realLikes: existingRealLikes,
       createdAt: existingCreatedAt,
       updatedAt: now,
     };
@@ -537,9 +544,12 @@ export async function deleteContactMessage(id: string): Promise<boolean> {
 }
 
 /**
- * Increments or decrements a blog post's likes in Firestore and local fallback.
+ * Increments or decrements a blog post's real likes in Firestore and local fallback.
  */
-export async function togglePostLike(id: string, delta: 1 | -1): Promise<number> {
+export async function togglePostLike(
+  id: string,
+  delta: 1 | -1
+): Promise<{ realLikes: number; publicLikes: number }> {
   try {
     const db = getFirestoreDb();
     const docRef = doc(db, COLLECTIONS.POSTS, id);
@@ -547,37 +557,92 @@ export async function togglePostLike(id: string, delta: 1 | -1): Promise<number>
 
     if (snap.exists()) {
       const current = snap.data() as Post;
-      const nextLikes = Math.max(0, (current.likes || 0) + delta);
+      const nextRealLikes = Math.max(0, (current.realLikes ?? 0) + delta);
+      const updatedPost: Post = { ...current, id, realLikes: nextRealLikes };
       await setDoc(
         docRef,
-        stripUndefined({ ...current, id, likes: nextLikes } as unknown as Record<string, unknown>)
+        stripUndefined(updatedPost as unknown as Record<string, unknown>)
       );
       mirrorLocalDb((dbData) => ({
         ...dbData,
-        posts: dbData.posts.map((p) => (p.id === id ? { ...p, likes: nextLikes } : p)),
+        posts: dbData.posts.map((p) => (p.id === id ? { ...p, realLikes: nextRealLikes } : p)),
       }));
-      return nextLikes;
+      return {
+        realLikes: nextRealLikes,
+        publicLikes: getPublicPostMetrics(updatedPost).publicLikes,
+      };
     }
   } catch (error) {
     console.warn('Firestore like fallback:', formatFirestoreError(error));
   }
 
-  // Fallback to local mirror if Firestore isn't enabled yet
-  let fallbackLikes = 0;
+  let updatedLocal: Post | undefined;
   mirrorLocalDb((dbData) => ({
     ...dbData,
     posts: dbData.posts.map((p) => {
       if (p.id === id) {
-        fallbackLikes = Math.max(0, (p.likes || 0) + delta);
-        return { ...p, likes: fallbackLikes };
+        const nextRealLikes = Math.max(0, (p.realLikes ?? 0) + delta);
+        updatedLocal = { ...p, realLikes: nextRealLikes };
+        return updatedLocal;
       }
       return p;
     }),
   }));
 
-  if (fallbackLikes === 0) {
+  if (!updatedLocal) {
     const localPost = readLocalDb().posts.find((p) => p.id === id);
-    fallbackLikes = localPost ? Math.max(0, (localPost.likes || 0) + delta) : Math.max(0, delta);
+    if (localPost) {
+      const nextRealLikes = Math.max(0, (localPost.realLikes ?? 0) + delta);
+      updatedLocal = { ...localPost, realLikes: nextRealLikes };
+    }
   }
-  return fallbackLikes;
+
+  if (updatedLocal) {
+    return {
+      realLikes: updatedLocal.realLikes ?? 0,
+      publicLikes: getPublicPostMetrics(updatedLocal).publicLikes,
+    };
+  }
+
+  return { realLikes: Math.max(0, delta), publicLikes: 50 + Math.max(0, delta) };
+}
+
+/**
+ * Increments a blog post's real visitor view counter in Firestore and local fallback.
+ */
+export async function incrementPostRealView(id: string): Promise<number> {
+  try {
+    const db = getFirestoreDb();
+    const docRef = doc(db, COLLECTIONS.POSTS, id);
+    const snap = await getDoc(docRef);
+
+    if (snap.exists()) {
+      const current = snap.data() as Post;
+      const nextRealViews = Math.max(0, (current.realViews ?? 0) + 1);
+      await setDoc(
+        docRef,
+        stripUndefined({ ...current, id, realViews: nextRealViews } as unknown as Record<string, unknown>)
+      );
+      mirrorLocalDb((dbData) => ({
+        ...dbData,
+        posts: dbData.posts.map((p) => (p.id === id ? { ...p, realViews: nextRealViews } : p)),
+      }));
+      return nextRealViews;
+    }
+  } catch (error) {
+    console.warn('Firestore view fallback:', formatFirestoreError(error));
+  }
+
+  let fallbackViews = 0;
+  mirrorLocalDb((dbData) => ({
+    ...dbData,
+    posts: dbData.posts.map((p) => {
+      if (p.id === id) {
+        fallbackViews = Math.max(0, (p.realViews ?? 0) + 1);
+        return { ...p, realViews: fallbackViews };
+      }
+      return p;
+    }),
+  }));
+  return fallbackViews;
 }

@@ -26,7 +26,7 @@ Awards: SAF 2025 VEX V5 Robotics Gold Medal, TransportTech AgTech 1st Place (444
     const publishedPosts = posts.filter((p) => p.published !== false);
 
     if (publishedPosts.length > 0) {
-      content += `\n\n---\n\n## 7. Latest Published Articles & News Portal (${SITE_CONFIG.url}/bloq)\n`;
+      content += `\n\n---\n\n## 7. Atəş Bloq — Published Articles (${SITE_CONFIG.url}/bloq)\n`;
       for (const post of publishedPosts) {
         content += `\n### ${post.title}\n`;
         content += `- URL: ${SITE_CONFIG.url}/bloq/${post.slug}\n`;

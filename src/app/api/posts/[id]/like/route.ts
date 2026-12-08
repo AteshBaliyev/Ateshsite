@@ -23,10 +23,10 @@ export async function POST(request: Request, { params }: RouteParams) {
       // Empty body defaults to 'like'
     }
 
-    const likes = await togglePostLike(id, action === 'unlike' ? -1 : 1);
+    const result = await togglePostLike(id, action === 'unlike' ? -1 : 1);
     revalidatePath('/');
     revalidatePath('/bloq');
-    return NextResponse.json({ success: true, likes });
+    return NextResponse.json({ success: true, ...result });
   } catch (err) {
     console.error('Like toggle error:', err);
     return NextResponse.json({ error: 'Bəyənmə qeydə alına bilmədi' }, { status: 500 });

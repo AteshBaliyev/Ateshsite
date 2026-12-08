@@ -7,10 +7,11 @@ import { generateBlogCollectionJsonLd, SITE_CONFIG } from '@/lib/seo';
 export const dynamic = 'force-dynamic';
 
 export const metadata: Metadata = {
-  title: 'Bloq & Texnologiya Xəbər Portalı | Atəş Balıyev',
+  title: 'Atəş Bloq | Məqalələr & Texnologiya',
   description:
-    'Atəş Balıyevdən süni intellekt agentləri, mobil tətbiqlər, n8n avtomatlaşdırması, Vibe Coding, sistem düşüncəsi və AI SEO haqqında məqalələr və texnoloji xəbərlər.',
+    'Atəş Balıyevdən süni intellekt agentləri, mobil tətbiqlər, n8n avtomatlaşdırması, Vibe Coding, sistem düşüncəsi və AI SEO haqqında məqalələr.',
   keywords: [
+    'Atəş Bloq',
     'Atəş Balıyev bloq',
     'Atesh Baliyev blog',
     'Süni İntellekt məqalələri',
@@ -34,7 +35,7 @@ export const metadata: Metadata = {
     },
   },
   openGraph: {
-    title: 'Bloq & Texnologiya Xəbər Portalı | Atəş Balıyev',
+    title: 'Atəş Bloq | Atəş Balıyev',
     description:
       'Süni intellekt agentləri, n8n avtomatlaşdırması, sistem düşüncəsi və AI SEO analizləri.',
     url: `${SITE_CONFIG.url}/bloq`,
@@ -44,7 +45,7 @@ export const metadata: Metadata = {
         url: '/images/atesh-baliyev.png',
         width: 800,
         height: 1000,
-        alt: 'Atəş Balıyev — Bloq və Texnologiya Xəbər Portalı',
+        alt: 'Atəş Bloq — Atəş Balıyev',
       },
     ],
   },

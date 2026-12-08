@@ -4,14 +4,17 @@ import Link from 'next/link';
 import { Metadata } from 'next';
 import { getAllPosts, getPostBySlug } from '@/lib/db';
 import { generateArticleJsonLd, SITE_CONFIG, slugifyTag } from '@/lib/seo';
+import { formatBlogDate } from '@/lib/date';
+import { getPublicPostMetrics } from '@/lib/postMetrics';
 import JsonLd from '@/components/JsonLd';
 import PostLikeButton from '@/components/PostLikeButton';
+import PostShareButton from '@/components/PostShareButton';
+import PostViewTracker from '@/components/PostViewTracker';
 import {
   ArrowLeft,
   ArrowRight,
   Clock,
   Calendar,
-  Share2,
   MessageSquare,
   Send,
   Sparkles,
@@ -38,9 +41,9 @@ export async function generateMetadata({ params }: BlogPostPageProps): Promise<M
   const canonicalUrl = `${SITE_CONFIG.url}/bloq/${post.slug}`;
 
   return {
-    title: `${post.title} | Atəş Balıyev Bloq`,
+    title: `${post.title} | Atəş Bloq`,
     description: post.excerpt,
-    keywords: [...(post.tags || []), post.category, 'Atəş Balıyev', 'Atesh Baliyev', 'Atesh Studio'],
+    keywords: [...(post.tags || []), post.category, 'Atəş Balıyev', 'Atəş Bloq', 'Atesh Baliyev', 'Atesh Studio'],
     authors: [{ name: 'Atəş Balıyev (Atesh Baliyev)', url: SITE_CONFIG.url }],
     alternates: {
       canonical: canonicalUrl,
@@ -74,7 +77,7 @@ export async function generateMetadata({ params }: BlogPostPageProps): Promise<M
       tags: post.tags,
       authors: [SITE_CONFIG.author],
       url: canonicalUrl,
-      siteName: 'Atəş Balıyev (Atesh Studio)',
+      siteName: 'Atəş Balıyev — Atəş Bloq',
     },
     twitter: {
       card: 'summary_large_image',
@@ -98,6 +101,7 @@ export default async function BlogPostPage({ params }: BlogPostPageProps) {
   const articleUrl = `${SITE_CONFIG.url}/bloq/${post.slug}`;
   const encodedTitle = encodeURIComponent(`${post.title} - Atəş Balıyev`);
   const encodedUrl = encodeURIComponent(articleUrl);
+  const metrics = getPublicPostMetrics(post);
 
   const postTagsLower = new Set((post.tags || []).map((t) => t.toLowerCase()));
   const relatedPosts = allPosts
@@ -116,6 +120,7 @@ export default async function BlogPostPage({ params }: BlogPostPageProps) {
   return (
     <>
       <JsonLd data={articleJsonLd} />
+      <PostViewTracker postId={post.id} />
 
       <article className="py-10 sm:py-16 relative">
         <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8">
@@ -127,10 +132,10 @@ export default async function BlogPostPage({ params }: BlogPostPageProps) {
               className="inline-flex items-center gap-2 text-xs font-semibold text-amber-400 hover:text-amber-300 transition"
             >
               <ArrowLeft className="w-4 h-4" />
-              <span>Bütün Məqalələrə Qayıt</span>
+              <span>Atəş Bloq — Bütün Yazılar</span>
             </Link>
 
-            <span className="text-[11px] text-slate-500 font-mono truncate max-w-[220px]">
+            <span className="text-[11px] text-slate-500 font-mono truncate max-w-[240px]">
               /bloq/{post.slug}
             </span>
           </nav>
@@ -148,16 +153,12 @@ export default async function BlogPostPage({ params }: BlogPostPageProps) {
               <span>•</span>
               <time dateTime={post.createdAt} className="flex items-center gap-1">
                 <Calendar className="w-3.5 h-3.5" />
-                {new Date(post.createdAt).toLocaleDateString('az-AZ', {
-                  year: 'numeric',
-                  month: 'long',
-                  day: 'numeric',
-                })}
+                {formatBlogDate(post.createdAt, 'az', 'long')}
               </time>
               <span>•</span>
               <span className="flex items-center gap-1">
                 <Eye className="w-3.5 h-3.5" />
-                {post.views || 0} baxış
+                {metrics.publicViews.toLocaleString()} baxış
               </span>
             </div>
 
@@ -190,12 +191,9 @@ export default async function BlogPostPage({ params }: BlogPostPageProps) {
 
           {/* Like, Share & Quick CTAs Bar */}
           <div className="flex flex-wrap items-center justify-between gap-3 p-3.5 sm:p-4 rounded-xl bg-[#0e111d] border border-amber-500/20 mb-10">
-            <div className="flex items-center gap-3">
-              <PostLikeButton postId={post.id} initialLikes={post.likes || 0} />
-              <div className="hidden sm:flex items-center gap-1.5 text-xs text-slate-300 font-semibold">
-                <Share2 className="w-3.5 h-3.5 text-amber-400" />
-                <span>Paylaş:</span>
-              </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <PostLikeButton postId={post.id} initialLikes={metrics.publicLikes} />
+              <PostShareButton slug={post.slug} title={post.title} />
             </div>
 
             <div className="flex items-center gap-2">

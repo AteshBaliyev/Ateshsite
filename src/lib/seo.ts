@@ -229,9 +229,9 @@ export function generateWebSiteJsonLd() {
 }
 
 /**
- * Transliterates Azerbaijani characters and generates clean URL-safe tag slugs.
+ * Transliterates Azerbaijani characters and generates clean URL-safe slugs (used for posts & tags).
  */
-export function slugifyTag(tag: string): string {
+export function slugifyText(text: string): string {
   const charMap: Record<string, string> = {
     ə: 'e',
     Ə: 'e',
@@ -249,7 +249,7 @@ export function slugifyTag(tag: string): string {
     İ: 'i',
   };
 
-  return tag
+  return text
     .split('')
     .map((ch) => charMap[ch] || ch)
     .join('')
@@ -258,6 +258,10 @@ export function slugifyTag(tag: string): string {
     .replace(/&/g, 've')
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-+|-+$/g, '');
+}
+
+export function slugifyTag(tag: string): string {
+  return slugifyText(tag);
 }
 
 export function generateArticleJsonLd(post: Post) {
@@ -325,7 +329,7 @@ export function generateArticleJsonLd(post: Post) {
           {
             '@type': 'ListItem',
             position: 2,
-            name: 'Bloq & Xəbərlər',
+            name: 'Atəş Bloq',
             item: `${SITE_CONFIG.url}/bloq`,
           },
           {
@@ -340,7 +344,7 @@ export function generateArticleJsonLd(post: Post) {
   };
 }
 
-export function generateBlogCollectionJsonLd(posts: Post[], pageUrl = `${SITE_CONFIG.url}/bloq`, title = 'Atəş Balıyev — Texnologiya Bloqu və Xəbər Portalı') {
+export function generateBlogCollectionJsonLd(posts: Post[], pageUrl = `${SITE_CONFIG.url}/bloq`, title = 'Atəş Bloq — Məqalələr və Texnologiya') {
   return {
     '@context': 'https://schema.org',
     '@type': 'Blog',

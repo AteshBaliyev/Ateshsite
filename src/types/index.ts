@@ -11,6 +11,8 @@ export interface Post {
   published: boolean;
   views: number;
   likes?: number;
+  realViews?: number;
+  realLikes?: number;
   createdAt: string;
   updatedAt: string;
 }

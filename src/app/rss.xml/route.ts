@@ -46,7 +46,7 @@ export async function GET() {
   const rssXml = `<?xml version="1.0" encoding="UTF-8"?>
 <rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom" xmlns:media="http://search.yahoo.com/mrss/">
   <channel>
-    <title>Atəş Balıyev — Texnologiya Bloqu &amp; Xəbər Portalı</title>
+    <title>Atəş Bloq — Atəş Balıyev</title>
     <link>${escapeXml(siteUrl)}/bloq</link>
     <atom:link href="${escapeXml(siteUrl)}/rss.xml" rel="self" type="application/rss+xml" />
     <description>Atəş Balıyevdən süni intellekt, mobil tətbiqlər, Vibe Coding, n8n avtomatlaşdırması və AI SEO məqalələri.</description>

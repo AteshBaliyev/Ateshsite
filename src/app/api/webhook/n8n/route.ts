@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { revalidatePath } from 'next/cache';
 import { verifyN8nWebhookKey } from '@/lib/auth';
 import { savePost, saveVideo, saveProject } from '@/lib/db';
+import { slugifyText } from '@/lib/seo';
 
 export async function POST(request: Request) {
   const apiKeyHeader = request.headers.get('x-n8n-api-key') || request.headers.get('authorization');
@@ -25,7 +26,11 @@ export async function POST(request: Request) {
     }
 
     if (type === 'post') {
-      const saved = await savePost(data);
+      const normalizedPost = {
+        ...data,
+        slug: slugifyText(String(data.slug || data.title || '')) || `post-${Date.now()}`,
+      };
+      const saved = await savePost(normalizedPost);
       revalidatePath('/', 'layout');
       return NextResponse.json({ success: true, type: 'post', result: saved });
     }

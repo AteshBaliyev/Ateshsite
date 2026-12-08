@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { revalidatePath } from 'next/cache';
 import { verifyAdminSession } from '@/lib/auth';
 import { getAllPosts, savePost, deletePost } from '@/lib/db';
+import { slugifyText } from '@/lib/seo';
 
 export async function GET() {
   const isAuth = await verifyAdminSession();
@@ -21,27 +22,34 @@ export async function POST(request: Request) {
 
   try {
     const body = await request.json();
-    const { title, slug, excerpt, content, coverImage, category, tags, readTime, published, id } = body;
+    const { title, slug, excerpt, content, coverImage, category, tags, readTime, published, id, createdAt } = body;
 
-    if (!title || !slug || !content) {
+    if (!title || !content) {
       return NextResponse.json(
-        { error: 'Başlıq, slug və məzmun mütləqdir' },
+        { error: 'Başlıq və məzmun mütləqdir' },
         { status: 400 }
       );
     }
 
+    const cleanSlug = slugifyText(String(slug || title)) || `post-${Date.now()}`;
+    const validCreatedAt =
+      createdAt && !Number.isNaN(new Date(String(createdAt)).getTime())
+        ? new Date(String(createdAt)).toISOString()
+        : undefined;
+
     const saved = await savePost({
       id,
       title,
-      slug: slug.trim().toLowerCase().replace(/\s+/g, '-'),
+      slug: cleanSlug,
       excerpt: excerpt || '',
       content,
       coverImage: coverImage || 'https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?auto=format&fit=crop&w=1200&q=80',
       category: category || 'Süni İntellekt',
-      tags: Array.isArray(tags) ? tags : (tags ? String(tags).split(',').map((t) => t.trim()) : ['AI']),
+      tags: Array.isArray(tags) ? tags : (tags ? String(tags).split(',').map((t) => t.trim()).filter(Boolean) : ['AI']),
       readTime: readTime || '5 dəqiqə',
       published: published !== false,
       views: 0,
+      createdAt: validCreatedAt,
     });
 
     revalidatePath('/', 'layout');

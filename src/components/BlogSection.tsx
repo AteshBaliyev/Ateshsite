@@ -5,7 +5,7 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { Post } from '@/types';
 import {
-  Newspaper,
+  BookOpen,
   Clock,
   Calendar,
   ArrowRight,
@@ -17,7 +17,10 @@ import {
 } from 'lucide-react';
 import { useLanguage } from '@/context/LanguageContext';
 import { slugifyTag } from '@/lib/seo';
+import { formatBlogDate } from '@/lib/date';
+import { getPublicPostMetrics } from '@/lib/postMetrics';
 import PostLikeButton from '@/components/PostLikeButton';
+import PostShareButton from '@/components/PostShareButton';
 
 interface BlogSectionProps {
   posts: Post[];
@@ -99,48 +102,33 @@ export default function BlogSection({
     });
   }, [visiblePosts, selectedCategory, selectedTag, searchQuery]);
 
-  const dateLocale = locale === 'ru' ? 'ru-RU' : locale === 'en' ? 'en-US' : 'az-AZ';
-
-  const formatDate = (dateStr: string) => {
-    try {
-      return new Date(dateStr).toLocaleDateString(dateLocale, {
-        year: 'numeric',
-        month: 'short',
-        day: 'numeric',
-      });
-    } catch {
-      return '';
-    }
-  };
-
   const hasActiveFilter =
     searchQuery.trim() !== '' || selectedCategory !== 'all' || selectedTag !== '';
 
   const leadPost = !hasActiveFilter && filteredPosts.length > 0 ? filteredPosts[0] : null;
   const feedPosts = leadPost ? filteredPosts.slice(1) : filteredPosts;
+  const leadMetrics = leadPost ? getPublicPostMetrics(leadPost) : null;
 
   return (
     <section
       id="bloq"
-      aria-label="News Portal and Blog Section"
+      aria-label="Atesh Blog Section"
       className={`${
         isStandalonePage ? 'py-10 sm:py-16' : 'py-16 sm:py-20'
       } relative bg-[#080a11] border-t border-b border-amber-500/10`}
     >
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        {/* Portal Header */}
+        {/* Blog Header */}
         <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-8">
           <div>
             <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-amber-500/10 border border-amber-500/25 text-amber-400 text-xs font-semibold uppercase tracking-wider mb-3">
-              <Newspaper className="w-3.5 h-3.5" />
+              <BookOpen className="w-3.5 h-3.5" />
               <span>{t.blog.badge}</span>
             </div>
             {isStandalonePage ? (
               <h1 className="text-2xl sm:text-4xl lg:text-5xl font-black text-white tracking-tight">
                 {activeTagLabel ? (
-                  <>
-                    <span className="gold-gradient-text">#{activeTagLabel}</span>
-                  </>
+                  <span className="gold-gradient-text">#{activeTagLabel}</span>
                 ) : (
                   t.blog.portalHeading
                 )}
@@ -167,10 +155,9 @@ export default function BlogSection({
           )}
         </div>
 
-        {/* Search & News Portal Filter Bar */}
+        {/* Search & Filter Bar */}
         <div className="mb-8 space-y-4">
           <div className="flex flex-col sm:flex-row gap-3">
-            {/* Live Search Box */}
             <div className="relative flex-1">
               <Search className="w-4 h-4 text-amber-400/80 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
               <input
@@ -209,7 +196,7 @@ export default function BlogSection({
             )}
           </div>
 
-          {/* Horizontal Scrollable Categories Strip (Mobile News Portal Style) */}
+          {/* Horizontal Scrollable Categories */}
           <div className="flex items-center gap-2 overflow-x-auto pb-1 -mx-1 px-1">
             {categories.map((cat) => {
               const active = selectedCategory === cat;
@@ -263,7 +250,7 @@ export default function BlogSection({
         {/* Empty State */}
         {filteredPosts.length === 0 ? (
           <div className="card-luxury p-10 text-center space-y-3">
-            <Newspaper className="w-10 h-10 text-slate-600 mx-auto" />
+            <BookOpen className="w-10 h-10 text-slate-600 mx-auto" />
             <p className="text-slate-300 text-sm font-medium">{t.blog.noResults}</p>
             {hasActiveFilter && (
               <button
@@ -281,8 +268,8 @@ export default function BlogSection({
           </div>
         ) : (
           <div className="space-y-6">
-            {/* Lead Featured Story (News Portal Hero Card) */}
-            {leadPost && (
+            {/* Lead Featured Post */}
+            {leadPost && leadMetrics && (
               <article className="card-luxury overflow-hidden grid grid-cols-1 lg:grid-cols-12 group hover:border-amber-400/50 transition-all">
                 <Link
                   href={`/bloq/${leadPost.slug}`}
@@ -315,7 +302,7 @@ export default function BlogSection({
                     <div className="flex flex-wrap items-center gap-3 text-[11px] sm:text-xs text-slate-400">
                       <span className="flex items-center gap-1">
                         <Calendar className="w-3.5 h-3.5 text-amber-400" />
-                        {formatDate(leadPost.createdAt)}
+                        {formatBlogDate(leadPost.createdAt, locale, 'short')}
                       </span>
                       <span>•</span>
                       <span className="flex items-center gap-1">
@@ -325,7 +312,7 @@ export default function BlogSection({
                       <span>•</span>
                       <span className="flex items-center gap-1">
                         <Eye className="w-3.5 h-3.5 text-slate-400" />
-                        {leadPost.views || 0} {t.blog.viewsLabel}
+                        {leadMetrics.publicViews.toLocaleString()} {t.blog.viewsLabel}
                       </span>
                     </div>
 
@@ -352,8 +339,11 @@ export default function BlogSection({
                     </div>
                   </div>
 
-                  <div className="pt-4 border-t border-slate-800/80 flex items-center justify-between gap-3">
-                    <PostLikeButton postId={leadPost.id} initialLikes={leadPost.likes || 0} />
+                  <div className="pt-4 border-t border-slate-800/80 flex flex-wrap items-center justify-between gap-2.5">
+                    <div className="flex items-center gap-2">
+                      <PostLikeButton postId={leadPost.id} initialLikes={leadMetrics.publicLikes} />
+                      <PostShareButton slug={leadPost.slug} title={leadPost.title} compact />
+                    </div>
 
                     <Link
                       href={`/bloq/${leadPost.slug}`}
@@ -368,7 +358,7 @@ export default function BlogSection({
               </article>
             )}
 
-            {/* News Portal Feed Header */}
+            {/* Latest Articles Header */}
             {feedPosts.length > 0 && leadPost && (
               <div className="flex items-center gap-2 pt-2">
                 <span className="w-1.5 h-5 rounded-full bg-amber-400" />
@@ -378,113 +368,108 @@ export default function BlogSection({
               </div>
             )}
 
-            {/* Mobile News Portal Feed + Desktop 2-Column Editorial Grid */}
+            {/* Mobile Feed Cards + Desktop 2-Column Editorial Grid */}
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-6">
-              {feedPosts.map((post) => (
-                <article
-                  key={post.id}
-                  className="card-luxury overflow-hidden flex flex-col justify-between group hover:border-amber-400/45 transition-all"
-                >
-                  {/* Top News Row: Thumbnail Left + Text Right (Compact on mobile, spacious on desktop) */}
-                  <div className="flex flex-row gap-3.5 sm:gap-5 p-3.5 sm:p-5">
-                    <Link
-                      href={`/bloq/${post.slug}`}
-                      prefetch={true}
-                      className="relative w-28 h-28 sm:w-44 sm:h-40 rounded-xl overflow-hidden bg-slate-900 shrink-0 border border-slate-800/80 block"
-                    >
-                      <Image
-                        src={post.coverImage}
-                        alt={`${post.title} - Atəş Balıyev`}
-                        fill
-                        sizes="(max-width: 640px) 112px, 180px"
-                        className="object-cover transition-transform duration-500 group-hover:scale-105"
-                        unoptimized
-                      />
-                      <span className="hidden sm:inline-block absolute top-2 left-2 badge-gold text-[10px] font-bold px-2 py-0.5 rounded-full">
-                        {post.category}
-                      </span>
-                    </Link>
+              {feedPosts.map((post) => {
+                const metrics = getPublicPostMetrics(post);
+                return (
+                  <article
+                    key={post.id}
+                    className="card-luxury overflow-hidden flex flex-col justify-between group hover:border-amber-400/45 transition-all"
+                  >
+                    <div className="flex flex-row gap-3.5 sm:gap-5 p-3.5 sm:p-5">
+                      <Link
+                        href={`/bloq/${post.slug}`}
+                        prefetch={true}
+                        className="relative w-28 h-28 sm:w-44 sm:h-40 rounded-xl overflow-hidden bg-slate-900 shrink-0 border border-slate-800/80 block"
+                      >
+                        <Image
+                          src={post.coverImage}
+                          alt={`${post.title} - Atəş Balıyev`}
+                          fill
+                          sizes="(max-width: 640px) 112px, 180px"
+                          className="object-cover transition-transform duration-500 group-hover:scale-105"
+                          unoptimized
+                        />
+                        <span className="hidden sm:inline-block absolute top-2 left-2 badge-gold text-[10px] font-bold px-2 py-0.5 rounded-full">
+                          {post.category}
+                        </span>
+                      </Link>
 
-                    <div className="flex-1 min-w-0 flex flex-col justify-between">
-                      <div>
-                        <div className="flex flex-wrap items-center gap-1.5 text-[10px] sm:text-[11px] text-slate-400 mb-1">
-                          <span className="sm:hidden text-amber-400 font-bold uppercase tracking-wide truncate max-w-[130px]">
-                            {post.category}
-                          </span>
-                          <span className="sm:hidden">•</span>
-                          <span className="flex items-center gap-1">
-                            <Calendar className="w-3 h-3 text-amber-400/80" />
-                            {formatDate(post.createdAt)}
-                          </span>
-                          <span>•</span>
-                          <span className="flex items-center gap-1">
-                            <Clock className="w-3 h-3 text-amber-400/80" />
-                            {post.readTime}
-                          </span>
+                      <div className="flex-1 min-w-0 flex flex-col justify-between">
+                        <div>
+                          <div className="flex flex-wrap items-center gap-1.5 text-[10px] sm:text-[11px] text-slate-400 mb-1">
+                            <span className="sm:hidden text-amber-400 font-bold uppercase tracking-wide truncate max-w-[130px]">
+                              {post.category}
+                            </span>
+                            <span className="sm:hidden">•</span>
+                            <span className="flex items-center gap-1">
+                              <Calendar className="w-3 h-3 text-amber-400/80" />
+                              {formatBlogDate(post.createdAt, locale, 'short')}
+                            </span>
+                            <span>•</span>
+                            <span className="flex items-center gap-1">
+                              <Clock className="w-3 h-3 text-amber-400/80" />
+                              {post.readTime}
+                            </span>
+                          </div>
+
+                          <h3 className="text-sm sm:text-lg font-bold text-white group-hover:text-amber-400 transition leading-snug line-clamp-2">
+                            <Link href={`/bloq/${post.slug}`} prefetch={true}>
+                              {post.title}
+                            </Link>
+                          </h3>
+
+                          <p className="mt-1.5 text-xs sm:text-sm text-slate-300 line-clamp-2 leading-relaxed">
+                            {post.excerpt}
+                          </p>
                         </div>
 
-                        <h3 className="text-sm sm:text-lg font-bold text-white group-hover:text-amber-400 transition leading-snug line-clamp-2 sm:line-clamp-2">
-                          <Link href={`/bloq/${post.slug}`} prefetch={true}>
-                            {post.title}
-                          </Link>
-                        </h3>
-
-                        <p className="mt-1.5 text-xs sm:text-sm text-slate-300 line-clamp-2 leading-relaxed">
-                          {post.excerpt}
-                        </p>
-                      </div>
-
-                      {/* Tags row on desktop, concise below on mobile */}
-                      <div className="hidden sm:flex flex-wrap gap-1.5 mt-3">
-                        {(post.tags || []).slice(0, 3).map((tag) => (
-                          <Link
-                            key={tag}
-                            href={`/bloq/etiket/${slugifyTag(tag)}`}
-                            className="text-[10px] px-2 py-0.5 rounded bg-slate-800/80 text-slate-300 hover:text-amber-300 transition"
-                          >
-                            #{tag}
-                          </Link>
-                        ))}
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Bottom Portal Action Bar (Tags on mobile + Likes + Read More) */}
-                  <div className="px-3.5 sm:px-5 py-2.5 sm:py-3 border-t border-slate-800/80 bg-[#070910]/60 flex items-center justify-between gap-2">
-                    <div className="flex items-center gap-2 min-w-0">
-                      <PostLikeButton
-                        postId={post.id}
-                        initialLikes={post.likes || 0}
-                        compact
-                      />
-                      <span className="text-[11px] text-slate-400 flex items-center gap-1 shrink-0">
-                        <Eye className="w-3 h-3" />
-                        {post.views || 0}
-                      </span>
-                      <div className="flex sm:hidden items-center gap-1 overflow-hidden">
-                        {(post.tags || []).slice(0, 1).map((tag) => (
-                          <Link
-                            key={tag}
-                            href={`/bloq/etiket/${slugifyTag(tag)}`}
-                            className="text-[10px] px-2 py-0.5 rounded bg-slate-800/70 text-slate-300 truncate max-w-[90px]"
-                          >
-                            #{tag}
-                          </Link>
-                        ))}
+                        <div className="hidden sm:flex flex-wrap gap-1.5 mt-3">
+                          {(post.tags || []).slice(0, 3).map((tag) => (
+                            <Link
+                              key={tag}
+                              href={`/bloq/etiket/${slugifyTag(tag)}`}
+                              className="text-[10px] px-2 py-0.5 rounded bg-slate-800/80 text-slate-300 hover:text-amber-300 transition"
+                            >
+                              #{tag}
+                            </Link>
+                          ))}
+                        </div>
                       </div>
                     </div>
 
-                    <Link
-                      href={`/bloq/${post.slug}`}
-                      prefetch={true}
-                      className="inline-flex items-center gap-1 text-xs font-bold text-amber-400 hover:text-amber-300 transition shrink-0"
-                    >
-                      <span>{t.blog.readArticle}</span>
-                      <ArrowRight className="w-3.5 h-3.5" />
-                    </Link>
-                  </div>
-                </article>
-              ))}
+                    {/* Bottom Action Bar (Likes + Share + Views + Read More) */}
+                    <div className="px-3.5 sm:px-5 py-2.5 sm:py-3 border-t border-slate-800/80 bg-[#070910]/60 flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-2 min-w-0">
+                        <PostLikeButton
+                          postId={post.id}
+                          initialLikes={metrics.publicLikes}
+                          compact
+                        />
+                        <PostShareButton
+                          slug={post.slug}
+                          title={post.title}
+                          compact
+                        />
+                        <span className="text-[11px] text-slate-400 flex items-center gap-1 shrink-0">
+                          <Eye className="w-3 h-3" />
+                          {metrics.publicViews.toLocaleString()}
+                        </span>
+                      </div>
+
+                      <Link
+                        href={`/bloq/${post.slug}`}
+                        prefetch={true}
+                        className="inline-flex items-center gap-1 text-xs font-bold text-amber-400 hover:text-amber-300 transition shrink-0"
+                      >
+                        <span>{t.blog.readArticle}</span>
+                        <ArrowRight className="w-3.5 h-3.5" />
+                      </Link>
+                    </div>
+                  </article>
+                );
+              })}
             </div>
           </div>
         )}

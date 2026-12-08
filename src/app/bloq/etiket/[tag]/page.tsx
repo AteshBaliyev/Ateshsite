@@ -46,7 +46,7 @@ export async function generateMetadata({ params }: TagPageProps): Promise<Metada
   const description = `#${resolvedDisplayTag} mövzusu üzrə Atəş Balıyev tərəfindən paylaşılan ${matchingPosts.length} məqalə, analiz və texnoloji bələdçi.`;
 
   return {
-    title: `#${resolvedDisplayTag} — Məqalələr & Xəbərlər | Atəş Balıyev`,
+    title: `#${resolvedDisplayTag} — Yazılar | Atəş Bloq`,
     description,
     keywords: [resolvedDisplayTag, 'Atəş Balıyev', 'Atesh Baliyev', 'Atesh Studio', 'Bloq'],
     alternates: {
