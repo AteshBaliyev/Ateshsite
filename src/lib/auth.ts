@@ -1,17 +1,32 @@
+import crypto from 'crypto';
 import { SignJWT, jwtVerify } from 'jose';
 import { cookies } from 'next/headers';
+import { safeCompare } from '@/lib/security';
 
 const COOKIE_NAME = 'atesh_admin_token';
-const DEFAULT_SECRET = 'portfolio_jwt_secret_fallback_do_not_rely_in_production_2026';
 
 function getJwtSecretKey(): Uint8Array {
-  const secret = process.env.JWT_SECRET || DEFAULT_SECRET;
-  return new TextEncoder().encode(secret);
+  const configuredSecret = process.env.JWT_SECRET || process.env.ADMIN_JWT_SECRET;
+  if (configuredSecret && configuredSecret.length >= 16) {
+    return new TextEncoder().encode(configuredSecret);
+  }
+
+  // Derive a server-only secret from environment credentials instead of a static public literal
+  const envPassword = process.env.ADMIN_PASSWORD;
+  if (!envPassword) {
+    throw new Error('Server JWT_SECRET və ya ADMIN_PASSWORD təyin edilməyib.');
+  }
+
+  const derived = crypto
+    .createHmac('sha256', envPassword)
+    .update(`${process.env.ADMIN_USERNAME || 'admin'}:atesh-session-v1`)
+    .digest('hex');
+
+  return new TextEncoder().encode(derived);
 }
 
 /**
- * Təhlükəsizlik Tələbi: Giriş məlumatları KODDAXİLİ DEYİL,
- * yalnız .env faylından (process.env.ADMIN_USERNAME və process.env.ADMIN_PASSWORD) yoxlanılır.
+ * Verifies admin credentials from server environment variables using constant-time comparison.
  */
 export async function verifyAdminCredentials(username: string, password: string): Promise<boolean> {
   const envUsername = process.env.ADMIN_USERNAME;
@@ -22,8 +37,7 @@ export async function verifyAdminCredentials(username: string, password: string)
     return false;
   }
 
-  // Constant-time comparison logic
-  return username === envUsername && password === envPassword;
+  return safeCompare(username, envUsername) && safeCompare(password, envPassword);
 }
 
 export async function createAdminSession(username: string): Promise<string> {
@@ -65,10 +79,14 @@ export async function clearAdminSession(): Promise<void> {
 }
 
 /**
- * n8n webhook authentication verify helper
+ * Constant-time verification for n8n webhook authentication header.
  */
 export function verifyN8nWebhookKey(apiKeyHeader: string | null): boolean {
-  const configuredKey = process.env.N8N_API_KEY;
-  if (!configuredKey) return false;
-  return apiKeyHeader === configuredKey || apiKeyHeader === `Bearer ${configuredKey}`;
+  const configuredKey = process.env.N8N_API_KEY || process.env.N8N_WEBHOOK_SECRET;
+  if (!configuredKey || !apiKeyHeader) return false;
+
+  return (
+    safeCompare(apiKeyHeader, configuredKey) ||
+    safeCompare(apiKeyHeader, `Bearer ${configuredKey}`)
+  );
 }

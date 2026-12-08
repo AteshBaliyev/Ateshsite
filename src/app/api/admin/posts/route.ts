@@ -2,7 +2,11 @@ import { NextResponse } from 'next/server';
 import { revalidatePath } from 'next/cache';
 import { verifyAdminSession } from '@/lib/auth';
 import { getAllPosts, savePost, deletePost } from '@/lib/db';
+import { sanitizeSafeUrl } from '@/lib/security';
 import { slugifyText } from '@/lib/seo';
+
+const DEFAULT_POST_IMAGE =
+  'https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?auto=format&fit=crop&w=1200&q=80';
 
 export async function GET() {
   const isAuth = await verifyAdminSession();
@@ -43,7 +47,7 @@ export async function POST(request: Request) {
       slug: cleanSlug,
       excerpt: excerpt || '',
       content,
-      coverImage: coverImage || 'https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?auto=format&fit=crop&w=1200&q=80',
+      coverImage: sanitizeSafeUrl(coverImage, DEFAULT_POST_IMAGE),
       category: category || 'Süni İntellekt',
       tags: Array.isArray(tags) ? tags : (tags ? String(tags).split(',').map((t) => t.trim()).filter(Boolean) : ['AI']),
       readTime: readTime || '5 dəqiqə',

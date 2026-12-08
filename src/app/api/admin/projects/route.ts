@@ -2,6 +2,10 @@ import { NextResponse } from 'next/server';
 import { revalidatePath } from 'next/cache';
 import { verifyAdminSession } from '@/lib/auth';
 import { getAllProjects, saveProject, deleteProject } from '@/lib/db';
+import { sanitizeSafeUrl } from '@/lib/security';
+
+const DEFAULT_PROJECT_IMAGE =
+  'https://images.unsplash.com/photo-1551288049-bebda4e38f71?auto=format&fit=crop&w=1200&q=80';
 
 export async function GET() {
   const isAuth = await verifyAdminSession();
@@ -50,9 +54,9 @@ export async function POST(request: Request) {
       description: description || '',
       fullDetails: fullDetails || description || '',
       category: category || 'Süni İntellekt & Sistem',
-      imageUrl: imageUrl || 'https://images.unsplash.com/photo-1551288049-bebda4e38f71?auto=format&fit=crop&w=1200&q=80',
-      liveUrl: liveUrl || '',
-      githubUrl: githubUrl || '',
+      imageUrl: sanitizeSafeUrl(imageUrl, DEFAULT_PROJECT_IMAGE),
+      liveUrl: sanitizeSafeUrl(liveUrl, ''),
+      githubUrl: sanitizeSafeUrl(githubUrl, ''),
       achievements: achievements || '',
       metrics: Array.isArray(metrics) ? metrics : [],
       techStack: Array.isArray(techStack) ? techStack : (techStack ? String(techStack).split(',').map((t) => t.trim()) : []),

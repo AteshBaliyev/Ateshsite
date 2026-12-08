@@ -90,6 +90,7 @@ export interface FirebaseHealthStatus {
   projectId: string;
   storageBucket: string;
   firestoreConnected: boolean;
+  adminSdkActive?: boolean;
   firestoreError?: string;
   seeded: boolean;
   counts: {

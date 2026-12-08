@@ -2,7 +2,13 @@ import { NextResponse } from 'next/server';
 import { revalidatePath } from 'next/cache';
 import { verifyN8nWebhookKey } from '@/lib/auth';
 import { savePost, saveVideo, saveProject } from '@/lib/db';
+import { sanitizeSafeUrl } from '@/lib/security';
 import { slugifyText } from '@/lib/seo';
+
+const DEFAULT_POST_IMAGE =
+  'https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?auto=format&fit=crop&w=1200&q=80';
+const DEFAULT_PROJECT_IMAGE =
+  'https://images.unsplash.com/photo-1551288049-bebda4e38f71?auto=format&fit=crop&w=1200&q=80';
 
 export async function POST(request: Request) {
   const apiKeyHeader = request.headers.get('x-n8n-api-key') || request.headers.get('authorization');
@@ -29,6 +35,7 @@ export async function POST(request: Request) {
       const normalizedPost = {
         ...data,
         slug: slugifyText(String(data.slug || data.title || '')) || `post-${Date.now()}`,
+        coverImage: sanitizeSafeUrl(data.coverImage, DEFAULT_POST_IMAGE),
       };
       const saved = await savePost(normalizedPost);
       revalidatePath('/', 'layout');
@@ -36,13 +43,30 @@ export async function POST(request: Request) {
     }
 
     if (type === 'video') {
-      const saved = await saveVideo(data);
+      const cleanVideoId = String(data.videoId || '').trim().replace(/[^a-zA-Z0-9_-]/g, '');
+      const fallbackThumb = cleanVideoId
+        ? `https://img.youtube.com/vi/${cleanVideoId}/hqdefault.jpg`
+        : '';
+      const normalizedVideo = {
+        ...data,
+        ...(cleanVideoId ? { videoId: cleanVideoId } : {}),
+        thumbnailUrl: sanitizeSafeUrl(data.thumbnailUrl, fallbackThumb),
+        channelUrl: sanitizeSafeUrl(data.channelUrl, 'https://www.youtube.com/@thebaliyev'),
+      };
+      const saved = await saveVideo(normalizedVideo);
       revalidatePath('/', 'layout');
       return NextResponse.json({ success: true, type: 'video', result: saved });
     }
 
     if (type === 'project') {
-      const saved = await saveProject(data);
+      const normalizedProject = {
+        ...data,
+        slug: slugifyText(String(data.slug || data.title || '')) || `proj-${Date.now()}`,
+        imageUrl: sanitizeSafeUrl(data.imageUrl, DEFAULT_PROJECT_IMAGE),
+        liveUrl: sanitizeSafeUrl(data.liveUrl, ''),
+        githubUrl: sanitizeSafeUrl(data.githubUrl, ''),
+      };
+      const saved = await saveProject(normalizedProject);
       revalidatePath('/', 'layout');
       return NextResponse.json({ success: true, type: 'project', result: saved });
     }

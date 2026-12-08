@@ -1,3 +1,4 @@
+import crypto from 'crypto';
 import {
   deleteObject,
   getDownloadURL,
@@ -6,7 +7,9 @@ import {
   ref,
   uploadBytes,
 } from 'firebase/storage';
+import { getDownloadURL as getAdminDownloadURL } from 'firebase-admin/storage';
 import { getFirebaseStorage, firebaseConfig } from '@/lib/firebase';
+import { getAdminStorageBucket } from '@/lib/firebase-admin';
 import { getAllPosts, getAllProjects, savePost, saveProject } from '@/lib/db';
 import type { StorageFolder, StorageHealthStatus, UploadedImageItem } from '@/types';
 
@@ -24,18 +27,32 @@ export const MAX_IMAGE_SIZE_BYTES = 4 * 1024 * 1024; // 4 MB
 
 const FOLDER_LIST: StorageFolder[] = ['posts', 'projects', 'gallery'];
 
+type AdminBucketFile = Parameters<typeof getAdminDownloadURL>[0];
+
+async function resolveAdminFileUrl(file: AdminBucketFile): Promise<string> {
+  try {
+    return await getAdminDownloadURL(file);
+  } catch {
+    const [signedUrl] = await file.getSignedUrl({
+      action: 'read',
+      expires: Date.now() + 7 * 24 * 60 * 60 * 1000,
+    });
+    return signedUrl;
+  }
+}
+
 function formatStorageError(err: unknown): string {
   if (err && typeof err === 'object') {
-    const code = (err as { code?: string }).code;
+    const code = (err as { code?: string | number }).code;
     const message = (err as { message?: string }).message;
-    if (code === 'storage/unauthorized') {
-      return 'Firebase Storage yazma/oxuma icazəsi yoxdur (Firebase Console -> Storage -> Rules yoxlayın).';
+    if (code === 'storage/unauthorized' || code === 401 || code === 403) {
+      return 'Firebase Storage yazma/oxuma icazəsi yoxdur (Firebase Console -> Storage -> Rules və ya Admin SDK yoxlayın).';
     }
-    if (code === 'storage/unknown' || code === 'storage/bucket-not-found') {
-      return 'Firebase Storage hələ aktiv edilməyib. Firebase Console -> Build -> Storage -> Get started düyməsinə klikləyin.';
+    if (code === 'storage/unknown' || code === 'storage/bucket-not-found' || code === 404) {
+      return 'Firebase Storage bucket tapılmadı və ya aktiv edilməyib.';
     }
-    if (code || message) {
-      return `${code ? `[${code}] ` : ''}${message || 'Storage xətası'}`;
+    if (code !== undefined || message) {
+      return `${code !== undefined ? `[${code}] ` : ''}${message || 'Storage xətası'}`;
     }
   }
   return 'Firebase Storage bağlantısı mümkün olmadı.';
@@ -141,6 +158,33 @@ export async function uploadImageToFirebase(
   const fullPath = `uploads/${safeFolder}/${objectName}`;
 
   try {
+    const adminBucket = getAdminStorageBucket();
+    if (adminBucket) {
+      const token = crypto.randomUUID();
+      const file = adminBucket.file(fullPath);
+      await file.save(Buffer.from(bytes), {
+        resumable: false,
+        metadata: {
+          contentType,
+          metadata: {
+            firebaseStorageDownloadTokens: token,
+            folder: safeFolder,
+            originalName: originalName.slice(0, 120),
+          },
+        },
+      });
+      const url = await resolveAdminFileUrl(file);
+      return {
+        name: objectName,
+        fullPath,
+        url,
+        size: bytes.byteLength,
+        contentType,
+        folder: safeFolder,
+        timeCreated: new Date().toISOString(),
+      };
+    }
+
     const storage = getFirebaseStorage();
     const storageRef = ref(storage, fullPath);
 
@@ -174,6 +218,46 @@ export async function listImagesFromFirebase(
   const targetFolders = folderFilter ? [normalizeFolder(folderFilter)] : FOLDER_LIST;
 
   try {
+    const adminBucket = getAdminStorageBucket();
+    if (adminBucket) {
+      const folderResults = await Promise.all(
+        targetFolders.map(async (folder) => {
+          const [files] = await adminBucket.getFiles({ prefix: `uploads/${folder}/` });
+          const imageFiles = files.filter((file) => !file.name.endsWith('/'));
+          return Promise.all(
+            imageFiles.map(async (file) => {
+              const [[meta], url] = await Promise.all([
+                file.getMetadata(),
+                resolveAdminFileUrl(file),
+              ]);
+              const baseName = file.name.split('/').pop() || file.name;
+              return {
+                name: baseName,
+                fullPath: file.name,
+                url,
+                size: Number(meta.size || 0),
+                contentType: meta.contentType || 'image/jpeg',
+                folder,
+                timeCreated: meta.timeCreated || new Date().toISOString(),
+              } satisfies UploadedImageItem;
+            })
+          );
+        })
+      );
+
+      const images = folderResults
+        .flat()
+        .sort((a, b) => new Date(b.timeCreated).getTime() - new Date(a.timeCreated).getTime());
+
+      return {
+        images,
+        health: {
+          bucket: firebaseConfig.storageBucket,
+          storageConnected: true,
+        },
+      };
+    }
+
     const storage = getFirebaseStorage();
     const folderResults = await Promise.all(
       targetFolders.map(async (folder) => {
@@ -230,6 +314,12 @@ export async function deleteImageFromFirebase(fullPath: string): Promise<boolean
   }
 
   try {
+    const adminBucket = getAdminStorageBucket();
+    if (adminBucket) {
+      await adminBucket.file(fullPath).delete({ ignoreNotFound: true });
+      return true;
+    }
+
     const storage = getFirebaseStorage();
     await deleteObject(ref(storage, fullPath));
     return true;

@@ -1,19 +1,28 @@
 import { NextResponse } from 'next/server';
 import { verifyAdminCredentials, createAdminSession } from '@/lib/auth';
+import { checkRateLimit, getClientIp } from '@/lib/security';
 
 export async function POST(request: Request) {
   try {
+    const ip = getClientIp(request);
+    const limit = checkRateLimit(`admin-login:${ip}`, 10, 15 * 60 * 1000);
+    if (!limit.allowed) {
+      return NextResponse.json(
+        { error: `Çox sayda uğursuz cəhd. ${limit.retryAfterSeconds} saniyə sonra yenidən yoxlayın.` },
+        { status: 429, headers: { 'Retry-After': String(limit.retryAfterSeconds) } }
+      );
+    }
+
     const body = await request.json();
     const { username, password } = body;
 
-    if (!username || !password) {
+    if (typeof username !== 'string' || typeof password !== 'string' || !username || !password) {
       return NextResponse.json(
         { error: 'İstifadəçi adı və şifrə daxil edilməlidir' },
         { status: 400 }
       );
     }
 
-    // Təhlükəsizlik Tələbi: Məlumatlar yalnız .env faylından oxunur
     const isValid = await verifyAdminCredentials(username, password);
 
     if (!isValid) {

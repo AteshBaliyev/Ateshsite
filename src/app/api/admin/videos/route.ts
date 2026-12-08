@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { revalidatePath } from 'next/cache';
 import { verifyAdminSession } from '@/lib/auth';
 import { getAllVideos, saveVideo, deleteVideo } from '@/lib/db';
+import { sanitizeSafeUrl } from '@/lib/security';
 
 export async function GET() {
   const isAuth = await verifyAdminSession();
@@ -27,6 +28,11 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'Video ID və Başlıq mütləqdir' }, { status: 400 });
     }
 
+    const cleanVideoId = String(videoId).trim().replace(/[^a-zA-Z0-9_-]/g, '');
+    if (!cleanVideoId) {
+      return NextResponse.json({ error: 'Yanlış Video ID formatı' }, { status: 400 });
+    }
+
     const channel =
       channelName === 'The Systemic Mind'
         ? 'The Systemic Mind'
@@ -40,13 +46,15 @@ export async function POST(request: Request) {
           ? 'https://www.youtube.com/@AzMoney'
           : 'https://www.youtube.com/@thebaliyev';
 
+    const fallbackThumb = `https://img.youtube.com/vi/${cleanVideoId}/hqdefault.jpg`;
+
     const saved = await saveVideo({
       id,
-      videoId: videoId.trim(),
+      videoId: cleanVideoId,
       title,
       channelName: channel,
       channelUrl,
-      thumbnailUrl: thumbnailUrl || `https://img.youtube.com/vi/${videoId}/hqdefault.jpg`,
+      thumbnailUrl: sanitizeSafeUrl(thumbnailUrl, fallbackThumb),
       description: description || '',
       viewsDisplay: viewsDisplay || '1K+ baxış',
       publishedDate: publishedDate || '2026',

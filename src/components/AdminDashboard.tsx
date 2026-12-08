@@ -523,12 +523,41 @@ export default function AdminDashboard({
                 >
                   Storage: {storageHealth.storageConnected ? 'Bağlıdır' : 'Gözləyir'}
                 </span>
+                <span
+                  className={`text-[11px] font-bold px-2.5 py-0.5 rounded-full border ${
+                    firebaseHealth.adminSdkActive
+                      ? 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30'
+                      : 'bg-amber-500/15 text-amber-300 border-amber-500/30'
+                  }`}
+                >
+                  Admin SDK: {firebaseHealth.adminSdkActive ? 'Aktiv (Tam Qorunan)' : 'Service Account Gözləyir'}
+                </span>
               </div>
 
-              {(!firebaseHealth.firestoreConnected || !storageHealth.storageConnected) && (
+              {(!firebaseHealth.firestoreConnected ||
+                !storageHealth.storageConnected ||
+                !firebaseHealth.adminSdkActive) && (
                 <div className="text-xs text-amber-200/90 flex items-start gap-2 pt-1">
                   <AlertTriangle className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
                   <div className="space-y-1">
+                    {!firebaseHealth.adminSdkActive && (
+                      <p>
+                        <strong>Təhlükəsizlik (Admin SDK):</strong> Firestore və Storage Rules tam bağlandıqda
+                        saytın serverdən işləməsi üçün{' '}
+                        <code className="text-amber-200 bg-black/40 px-1 py-0.5 rounded">
+                          FIREBASE_SERVICE_ACCOUNT_KEY
+                        </code>{' '}
+                        açarını əlavə edin.{' '}
+                        <a
+                          href={`https://console.firebase.google.com/project/${firebaseHealth.projectId}/settings/serviceaccounts/adminsdk`}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="underline text-amber-300 font-semibold"
+                        >
+                          Service Account Yarat ↗
+                        </a>
+                      </p>
+                    )}
                     {!firebaseHealth.firestoreConnected && (
                       <p>
                         <strong>Firestore:</strong> {firebaseHealth.firestoreError}{' '}

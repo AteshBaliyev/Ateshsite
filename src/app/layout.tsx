@@ -6,6 +6,7 @@ import Footer from '@/components/Footer';
 import WhatsAppTelegramFloat from '@/components/WhatsAppTelegramFloat';
 import FirebaseAnalytics from '@/components/FirebaseAnalytics';
 import { SITE_CONFIG, generateCompositeJsonLd } from '@/lib/seo';
+import { safeJsonLdStringify } from '@/lib/security';
 import { LanguageProvider } from '@/context/LanguageContext';
 
 const geistSans = Geist({
@@ -124,7 +125,7 @@ export default function RootLayout({
         />
         <script
           type="application/ld+json"
-          dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+          dangerouslySetInnerHTML={{ __html: safeJsonLdStringify(jsonLd) }}
         />
       </head>
       <body

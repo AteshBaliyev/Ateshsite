@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { revalidatePath } from 'next/cache';
 import { togglePostLike } from '@/lib/db';
+import { checkRateLimit, getClientIp } from '@/lib/security';
 
 interface RouteParams {
   params: Promise<{ id: string }>;
@@ -8,8 +9,17 @@ interface RouteParams {
 
 export async function POST(request: Request, { params }: RouteParams) {
   try {
+    const ip = getClientIp(request);
+    const limit = checkRateLimit(`like:${ip}`, 20, 60 * 1000);
+    if (!limit.allowed) {
+      return NextResponse.json(
+        { error: 'Çox sürətli sorğu göndərildi' },
+        { status: 429 }
+      );
+    }
+
     const { id } = await params;
-    if (!id) {
+    if (!id || id.length > 120) {
       return NextResponse.json({ error: 'Post ID tələb olunur' }, { status: 400 });
     }
 
