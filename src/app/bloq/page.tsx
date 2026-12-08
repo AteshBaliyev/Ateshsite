@@ -3,6 +3,8 @@ import { getAllPosts } from '@/lib/db';
 import BlogSection from '@/components/BlogSection';
 import { SITE_CONFIG } from '@/lib/seo';
 
+export const dynamic = 'force-dynamic';
+
 export const metadata: Metadata = {
   title: 'Bloq & Texnoloji Məqalələr',
   description: 'Atəş Balıyevdən süni intellekt agentləri, n8n avtomatlaşdırması, sistem düşüncəsi və AI SEO haqqında dərin analitik məqalələr.',

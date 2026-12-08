@@ -1,7 +1,16 @@
 import { redirect } from 'next/navigation';
 import { verifyAdminSession } from '@/lib/auth';
-import { getAllPosts, getAllProjects, getAllVideos, getContactMessages } from '@/lib/db';
+import {
+  getAllPosts,
+  getAllProjects,
+  getAllVideos,
+  getContactMessages,
+  getFirebaseHealthStatus,
+} from '@/lib/db';
+import { listImagesFromFirebase } from '@/lib/storage';
 import AdminDashboard from '@/components/AdminDashboard';
+
+export const dynamic = 'force-dynamic';
 
 export const metadata = {
   title: 'Admin İdarəetmə Paneli | Atəş Balıyev',
@@ -18,11 +27,13 @@ export default async function AdminPage() {
     redirect('/admin/login');
   }
 
-  const [posts, projects, videos, messages] = await Promise.all([
+  const [posts, projects, videos, messages, firebaseHealth, mediaResult] = await Promise.all([
     getAllPosts(),
     getAllProjects(),
     getAllVideos(),
     getContactMessages(),
+    getFirebaseHealthStatus(),
+    listImagesFromFirebase(),
   ]);
 
   return (
@@ -31,6 +42,9 @@ export default async function AdminPage() {
       initialProjects={projects}
       initialVideos={videos}
       initialMessages={messages}
+      initialFirebaseHealth={firebaseHealth}
+      initialImages={mediaResult.images}
+      initialStorageHealth={mediaResult.health}
     />
   );
 }

@@ -2,7 +2,7 @@ import { notFound } from 'next/navigation';
 import Image from 'next/image';
 import Link from 'next/link';
 import { Metadata } from 'next';
-import { getProjectById, getAllProjects } from '@/lib/db';
+import { getProjectById } from '@/lib/db';
 import { generateProjectJsonLd, SITE_CONFIG } from '@/lib/seo';
 import JsonLd from '@/components/JsonLd';
 import {
@@ -21,6 +21,8 @@ import { InstagramIcon, GitHubIcon } from '@/components/Icons';
 interface ProjectPageProps {
   params: Promise<{ id: string }>;
 }
+
+export const dynamic = 'force-dynamic';
 
 export async function generateMetadata({ params }: ProjectPageProps): Promise<Metadata> {
   const { id } = await params;
@@ -48,14 +50,6 @@ export async function generateMetadata({ params }: ProjectPageProps): Promise<Me
       images: [project.imageUrl],
     },
   };
-}
-
-export async function generateStaticParams() {
-  const projects = await getAllProjects();
-  // Support both ID (e.g. '1', '2') and slug (e.g. 'saf-2025-vex-v5-robotexnika')
-  const ids = projects.map((p) => ({ id: p.id }));
-  const slugs = projects.map((p) => ({ id: p.slug }));
-  return [...ids, ...slugs];
 }
 
 export default async function ProjectPage({ params }: ProjectPageProps) {

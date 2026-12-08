@@ -1,243 +1,534 @@
 import fs from 'fs';
 import path from 'path';
-import { DatabaseData, Post, Project, YouTubeVideo, ContactMessage } from '@/types';
+import {
+  collection,
+  deleteDoc,
+  doc,
+  getDoc,
+  getDocs,
+  query,
+  setDoc,
+  where,
+} from 'firebase/firestore/lite';
+import {
+  DatabaseData,
+  FirebaseHealthStatus,
+  Post,
+  Project,
+  YouTubeVideo,
+  ContactMessage,
+} from '@/types';
 import { initialPosts, initialProjects, initialVideos } from '@/data/initialData';
+import { firebaseConfig, getFirestoreDb } from '@/lib/firebase';
 
 const DATA_DIR = path.join(process.cwd(), 'data');
 const DB_FILE_PATH = path.join(DATA_DIR, 'database.json');
 
-// Ensure data folder and file exists with initial data
-function ensureDb(): DatabaseData {
+const COLLECTIONS = {
+  POSTS: 'posts',
+  PROJECTS: 'projects',
+  VIDEOS: 'videos',
+  MESSAGES: 'messages',
+  SYSTEM: 'system',
+} as const;
+
+export type { FirebaseHealthStatus };
+
+/**
+ * Remove undefined properties before sending documents to Firestore.
+ */
+function stripUndefined<T extends Record<string, unknown>>(obj: T): Record<string, unknown> {
+  const result: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries(obj)) {
+    if (value !== undefined) {
+      result[key] = value;
+    }
+  }
+  return result;
+}
+
+function readLocalDb(): DatabaseData {
+  try {
+    if (fs.existsSync(DB_FILE_PATH)) {
+      const raw = fs.readFileSync(DB_FILE_PATH, 'utf-8');
+      return JSON.parse(raw) as DatabaseData;
+    }
+  } catch (error) {
+    console.warn('Local database.json read fallback notice:', error);
+  }
+
+  return {
+    posts: initialPosts,
+    projects: initialProjects,
+    videos: initialVideos,
+    messages: [],
+  };
+}
+
+function mirrorLocalDb(updater: (data: DatabaseData) => DatabaseData): void {
   try {
     if (!fs.existsSync(DATA_DIR)) {
       fs.mkdirSync(DATA_DIR, { recursive: true });
     }
-
-    if (!fs.existsSync(DB_FILE_PATH)) {
-      const initial: DatabaseData = {
-        posts: initialPosts,
-        projects: initialProjects,
-        videos: initialVideos,
-        messages: [],
-      };
-      fs.writeFileSync(DB_FILE_PATH, JSON.stringify(initial, null, 2), 'utf-8');
-      return initial;
-    }
-
-    const raw = fs.readFileSync(DB_FILE_PATH, 'utf-8');
-    const parsed = JSON.parse(raw) as DatabaseData;
-    return parsed;
-  } catch (error) {
-    console.error('Error reading database file, returning default memory data:', error);
-    return {
-      posts: initialPosts,
-      projects: initialProjects,
-      videos: initialVideos,
-      messages: [],
-    };
+    const current = readLocalDb();
+    const next = updater(current);
+    const tempFile = `${DB_FILE_PATH}.${Date.now()}.tmp`;
+    fs.writeFileSync(tempFile, JSON.stringify(next, null, 2), 'utf-8');
+    fs.renameSync(tempFile, DB_FILE_PATH);
+  } catch {
+    // Vercel serverless runtime has read-only filesystem; ignore local mirror failures in production
   }
 }
 
-function writeDb(data: DatabaseData): void {
-  try {
-    if (!fs.existsSync(DATA_DIR)) {
-      fs.mkdirSync(DATA_DIR, { recursive: true });
+function formatFirestoreError(err: unknown): string {
+  if (err && typeof err === 'object') {
+    const code = (err as { code?: string }).code;
+    const message = (err as { message?: string }).message;
+    if (code === 'permission-denied') {
+      return 'Firebase Firestore aktiv edilməyib və ya icazə (Rules) bağlanıb. Firebase Console -> Firestore Database bölməsini yoxlayın.';
     }
-    // Atomic write via temp file
-    const tempFile = `${DB_FILE_PATH}.${Date.now()}.tmp`;
-    fs.writeFileSync(tempFile, JSON.stringify(data, null, 2), 'utf-8');
-    fs.renameSync(tempFile, DB_FILE_PATH);
+    if (code || message) {
+      return `${code ? `[${code}] ` : ''}${message || 'Firestore xətası'}`;
+    }
+  }
+  return 'Firebase Firestore bağlantısı mümkün olmadı.';
+}
+
+async function isFirebaseSeeded(): Promise<boolean> {
+  try {
+    const db = getFirestoreDb();
+    const metaSnap = await getDoc(doc(db, COLLECTIONS.SYSTEM, 'metadata'));
+    return metaSnap.exists() && Boolean(metaSnap.data()?.seeded);
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Seeds initial posts, projects, videos (and local messages) into Cloud Firestore.
+ */
+export async function seedInitialDataToFirebase(force = false): Promise<{
+  seeded: boolean;
+  alreadySeeded: boolean;
+  counts: { posts: number; projects: number; videos: number; messages: number };
+}> {
+  const db = getFirestoreDb();
+  const metaRef = doc(db, COLLECTIONS.SYSTEM, 'metadata');
+  const metaSnap = await getDoc(metaRef);
+  const alreadySeeded = metaSnap.exists() && Boolean(metaSnap.data()?.seeded);
+
+  if (alreadySeeded && !force) {
+    const [postsSnap, projSnap, vidSnap, msgSnap] = await Promise.all([
+      getDocs(collection(db, COLLECTIONS.POSTS)),
+      getDocs(collection(db, COLLECTIONS.PROJECTS)),
+      getDocs(collection(db, COLLECTIONS.VIDEOS)),
+      getDocs(collection(db, COLLECTIONS.MESSAGES)),
+    ]);
+
+    return {
+      seeded: true,
+      alreadySeeded: true,
+      counts: {
+        posts: postsSnap.size,
+        projects: projSnap.size,
+        videos: vidSnap.size,
+        messages: msgSnap.size,
+      },
+    };
+  }
+
+  const local = readLocalDb();
+
+  await Promise.all([
+    ...local.posts.map((post) =>
+      setDoc(doc(db, COLLECTIONS.POSTS, post.id), stripUndefined(post as unknown as Record<string, unknown>))
+    ),
+    ...local.projects.map((project) =>
+      setDoc(doc(db, COLLECTIONS.PROJECTS, project.id), stripUndefined(project as unknown as Record<string, unknown>))
+    ),
+    ...local.videos.map((video) =>
+      setDoc(doc(db, COLLECTIONS.VIDEOS, video.id), stripUndefined(video as unknown as Record<string, unknown>))
+    ),
+    ...local.messages.map((msg) =>
+      setDoc(doc(db, COLLECTIONS.MESSAGES, msg.id), stripUndefined(msg as unknown as Record<string, unknown>))
+    ),
+  ]);
+
+  await setDoc(metaRef, {
+    seeded: true,
+    seededAt: new Date().toISOString(),
+    projectId: firebaseConfig.projectId,
+  });
+
+  return {
+    seeded: true,
+    alreadySeeded,
+    counts: {
+      posts: local.posts.length,
+      projects: local.projects.length,
+      videos: local.videos.length,
+      messages: local.messages.length,
+    },
+  };
+}
+
+let autoSeedAttempted = false;
+
+async function tryReadCollection<T extends { id: string }>(collectionName: string): Promise<T[] | null> {
+  try {
+    const db = getFirestoreDb();
+    const snap = await getDocs(collection(db, collectionName));
+
+    if (snap.empty && !autoSeedAttempted && collectionName !== COLLECTIONS.MESSAGES) {
+      autoSeedAttempted = true;
+      const seeded = await isFirebaseSeeded();
+      if (!seeded) {
+        try {
+          await seedInitialDataToFirebase(false);
+          const refreshed = await getDocs(collection(db, collectionName));
+          return refreshed.docs.map((d) => ({ ...d.data(), id: d.id } as T));
+        } catch (seedErr) {
+          console.warn(`Firebase auto-seed skipped for ${collectionName}:`, seedErr);
+          return null;
+        }
+      }
+    }
+
+    return snap.docs.map((d) => ({ ...d.data(), id: d.id } as T));
   } catch (error) {
-    console.error('Error writing to database file:', error);
+    console.warn(`Firestore read fallback triggered for "${collectionName}":`, formatFirestoreError(error));
+    return null;
+  }
+}
+
+export async function getFirebaseHealthStatus(): Promise<FirebaseHealthStatus> {
+  try {
+    const db = getFirestoreDb();
+    const [postsSnap, projectsSnap, videosSnap, messagesSnap, metaSnap] = await Promise.all([
+      getDocs(collection(db, COLLECTIONS.POSTS)),
+      getDocs(collection(db, COLLECTIONS.PROJECTS)),
+      getDocs(collection(db, COLLECTIONS.VIDEOS)),
+      getDocs(collection(db, COLLECTIONS.MESSAGES)),
+      getDoc(doc(db, COLLECTIONS.SYSTEM, 'metadata')),
+    ]);
+
+    return {
+      projectId: firebaseConfig.projectId,
+      storageBucket: firebaseConfig.storageBucket,
+      firestoreConnected: true,
+      seeded: metaSnap.exists() && Boolean(metaSnap.data()?.seeded),
+      counts: {
+        posts: postsSnap.size,
+        projects: projectsSnap.size,
+        videos: videosSnap.size,
+        messages: messagesSnap.size,
+      },
+    };
+  } catch (error) {
+    const local = readLocalDb();
+    return {
+      projectId: firebaseConfig.projectId,
+      storageBucket: firebaseConfig.storageBucket,
+      firestoreConnected: false,
+      firestoreError: formatFirestoreError(error),
+      seeded: false,
+      counts: {
+        posts: local.posts.length,
+        projects: local.projects.length,
+        videos: local.videos.length,
+        messages: local.messages.length,
+      },
+    };
   }
 }
 
 // POSTS OPERATIONS
 export async function getAllPosts(): Promise<Post[]> {
-  const db = ensureDb();
-  return db.posts.sort(
+  const remotePosts = await tryReadCollection<Post>(COLLECTIONS.POSTS);
+  const list = remotePosts ?? readLocalDb().posts;
+  return [...list].sort(
     (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
   );
 }
 
 export async function getPostBySlug(slug: string): Promise<Post | null> {
-  const db = ensureDb();
-  const post = db.posts.find((p) => p.slug === slug);
-  return post || null;
-}
-
-export async function savePost(post: Omit<Post, 'id' | 'createdAt' | 'updatedAt'> & { id?: string }): Promise<Post> {
-  const db = ensureDb();
-  const now = new Date().toISOString();
-
-  if (post.id) {
-    // Update existing
-    const index = db.posts.findIndex((p) => p.id === post.id);
-    if (index !== -1) {
-      const updated: Post = {
-        ...db.posts[index],
-        ...post,
-        id: post.id,
-        updatedAt: now,
-      };
-      db.posts[index] = updated;
-      writeDb(db);
-      return updated;
+  try {
+    const db = getFirestoreDb();
+    const q = query(collection(db, COLLECTIONS.POSTS), where('slug', '==', slug));
+    const snap = await getDocs(q);
+    if (!snap.empty) {
+      const first = snap.docs[0];
+      return { ...first.data(), id: first.id } as Post;
     }
+  } catch {
+    // Fall back to local data below
   }
 
-  // Create new
-  const newPost: Post = {
-    ...post,
-    id: `post-${Date.now()}-${Math.random().toString(36).substring(2, 7)}`,
-    views: 0,
-    createdAt: now,
-    updatedAt: now,
-  };
+  const posts = await getAllPosts();
+  return posts.find((p) => p.slug === slug) || null;
+}
 
-  db.posts.unshift(newPost);
-  writeDb(db);
-  return newPost;
+export async function savePost(
+  post: Omit<Post, 'id' | 'createdAt' | 'updatedAt'> & { id?: string }
+): Promise<Post> {
+  const now = new Date().toISOString();
+  const id = post.id || `post-${Date.now()}-${Math.random().toString(36).substring(2, 7)}`;
+
+  let existingCreatedAt = now;
+  let existingViews = post.views ?? 0;
+
+  try {
+    const db = getFirestoreDb();
+    if (post.id) {
+      const existingSnap = await getDoc(doc(db, COLLECTIONS.POSTS, post.id));
+      if (existingSnap.exists()) {
+        const existingData = existingSnap.data() as Post;
+        existingCreatedAt = existingData.createdAt || now;
+        existingViews = existingData.views ?? existingViews;
+      }
+    }
+
+    const record: Post = {
+      ...post,
+      id,
+      views: existingViews,
+      createdAt: existingCreatedAt,
+      updatedAt: now,
+    };
+
+    await setDoc(
+      doc(db, COLLECTIONS.POSTS, id),
+      stripUndefined(record as unknown as Record<string, unknown>)
+    );
+
+    mirrorLocalDb((dbData) => {
+      const idx = dbData.posts.findIndex((p) => p.id === id);
+      if (idx !== -1) {
+        dbData.posts[idx] = record;
+      } else {
+        dbData.posts.unshift(record);
+      }
+      return dbData;
+    });
+
+    return record;
+  } catch (error) {
+    throw new Error(formatFirestoreError(error));
+  }
 }
 
 export async function deletePost(id: string): Promise<boolean> {
-  const db = ensureDb();
-  const initialLength = db.posts.length;
-  db.posts = db.posts.filter((p) => p.id !== id);
-  if (db.posts.length !== initialLength) {
-    writeDb(db);
+  try {
+    const db = getFirestoreDb();
+    await deleteDoc(doc(db, COLLECTIONS.POSTS, id));
+    mirrorLocalDb((dbData) => ({
+      ...dbData,
+      posts: dbData.posts.filter((p) => p.id !== id),
+    }));
     return true;
+  } catch (error) {
+    throw new Error(formatFirestoreError(error));
   }
-  return false;
 }
 
 // PROJECTS OPERATIONS
 export async function getAllProjects(): Promise<Project[]> {
-  const db = ensureDb();
-  return db.projects.sort(
+  const remoteProjects = await tryReadCollection<Project>(COLLECTIONS.PROJECTS);
+  const list = remoteProjects ?? readLocalDb().projects;
+  return [...list].sort(
     (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
   );
 }
 
 export async function getProjectBySlug(slug: string): Promise<Project | null> {
-  const db = ensureDb();
-  const proj = db.projects.find((p) => p.slug === slug || p.id === slug);
-  return proj || null;
+  const projects = await getAllProjects();
+  return projects.find((p) => p.slug === slug || p.id === slug) || null;
 }
 
 export async function getProjectById(idOrSlug: string): Promise<Project | null> {
-  const db = ensureDb();
-  const proj = db.projects.find((p) => p.id === idOrSlug || p.slug === idOrSlug);
-  return proj || null;
+  const projects = await getAllProjects();
+  return projects.find((p) => p.id === idOrSlug || p.slug === idOrSlug) || null;
 }
 
 export async function saveProject(
   project: Omit<Project, 'id' | 'createdAt' | 'updatedAt'> & { id?: string }
 ): Promise<Project> {
-  const db = ensureDb();
   const now = new Date().toISOString();
+  const id = project.id || `proj-${Date.now()}-${Math.random().toString(36).substring(2, 7)}`;
 
-  if (project.id) {
-    const index = db.projects.findIndex((p) => p.id === project.id);
-    if (index !== -1) {
-      const updated: Project = {
-        ...db.projects[index],
-        ...project,
-        id: project.id,
-        updatedAt: now,
-      };
-      db.projects[index] = updated;
-      writeDb(db);
-      return updated;
+  let existingCreatedAt = now;
+
+  try {
+    const db = getFirestoreDb();
+    if (project.id) {
+      const existingSnap = await getDoc(doc(db, COLLECTIONS.PROJECTS, project.id));
+      if (existingSnap.exists()) {
+        const existingData = existingSnap.data() as Project;
+        existingCreatedAt = existingData.createdAt || now;
+      }
     }
+
+    const record: Project = {
+      ...project,
+      id,
+      createdAt: existingCreatedAt,
+      updatedAt: now,
+    };
+
+    await setDoc(
+      doc(db, COLLECTIONS.PROJECTS, id),
+      stripUndefined(record as unknown as Record<string, unknown>)
+    );
+
+    mirrorLocalDb((dbData) => {
+      const idx = dbData.projects.findIndex((p) => p.id === id);
+      if (idx !== -1) {
+        dbData.projects[idx] = record;
+      } else {
+        dbData.projects.unshift(record);
+      }
+      return dbData;
+    });
+
+    return record;
+  } catch (error) {
+    throw new Error(formatFirestoreError(error));
   }
-
-  const newProject: Project = {
-    ...project,
-    id: `proj-${Date.now()}-${Math.random().toString(36).substring(2, 7)}`,
-    createdAt: now,
-    updatedAt: now,
-  };
-
-  db.projects.unshift(newProject);
-  writeDb(db);
-  return newProject;
 }
 
 export async function deleteProject(id: string): Promise<boolean> {
-  const db = ensureDb();
-  const initialLength = db.projects.length;
-  db.projects = db.projects.filter((p) => p.id !== id);
-  if (db.projects.length !== initialLength) {
-    writeDb(db);
+  try {
+    const db = getFirestoreDb();
+    await deleteDoc(doc(db, COLLECTIONS.PROJECTS, id));
+    mirrorLocalDb((dbData) => ({
+      ...dbData,
+      projects: dbData.projects.filter((p) => p.id !== id),
+    }));
     return true;
+  } catch (error) {
+    throw new Error(formatFirestoreError(error));
   }
-  return false;
 }
 
 // YOUTUBE VIDEOS OPERATIONS
 export async function getAllVideos(): Promise<YouTubeVideo[]> {
-  const db = ensureDb();
-  return db.videos.sort((a, b) => (a.orderIndex || 0) - (b.orderIndex || 0));
+  const remoteVideos = await tryReadCollection<YouTubeVideo>(COLLECTIONS.VIDEOS);
+  const list = remoteVideos ?? readLocalDb().videos;
+  return [...list].sort((a, b) => (a.orderIndex || 0) - (b.orderIndex || 0));
 }
 
 export async function saveVideo(
   video: Omit<YouTubeVideo, 'id'> & { id?: string }
 ): Promise<YouTubeVideo> {
-  const db = ensureDb();
+  const id = video.id || `yt-${Date.now()}-${Math.random().toString(36).substring(2, 7)}`;
 
-  if (video.id) {
-    const index = db.videos.findIndex((v) => v.id === video.id);
-    if (index !== -1) {
-      const updated: YouTubeVideo = {
-        ...db.videos[index],
-        ...video,
-        id: video.id,
-      };
-      db.videos[index] = updated;
-      writeDb(db);
-      return updated;
-    }
+  try {
+    const db = getFirestoreDb();
+    const record: YouTubeVideo = {
+      ...video,
+      id,
+    };
+
+    await setDoc(
+      doc(db, COLLECTIONS.VIDEOS, id),
+      stripUndefined(record as unknown as Record<string, unknown>)
+    );
+
+    mirrorLocalDb((dbData) => {
+      const idx = dbData.videos.findIndex((v) => v.id === id);
+      if (idx !== -1) {
+        dbData.videos[idx] = record;
+      } else {
+        dbData.videos.push(record);
+      }
+      return dbData;
+    });
+
+    return record;
+  } catch (error) {
+    throw new Error(formatFirestoreError(error));
   }
-
-  const newVideo: YouTubeVideo = {
-    ...video,
-    id: `yt-${Date.now()}-${Math.random().toString(36).substring(2, 7)}`,
-  };
-
-  db.videos.push(newVideo);
-  writeDb(db);
-  return newVideo;
 }
 
 export async function deleteVideo(id: string): Promise<boolean> {
-  const db = ensureDb();
-  const initialLength = db.videos.length;
-  db.videos = db.videos.filter((v) => v.id !== id);
-  if (db.videos.length !== initialLength) {
-    writeDb(db);
+  try {
+    const db = getFirestoreDb();
+    await deleteDoc(doc(db, COLLECTIONS.VIDEOS, id));
+    mirrorLocalDb((dbData) => ({
+      ...dbData,
+      videos: dbData.videos.filter((v) => v.id !== id),
+    }));
     return true;
+  } catch (error) {
+    throw new Error(formatFirestoreError(error));
   }
-  return false;
 }
 
 // CONTACT MESSAGES
 export async function saveContactMessage(
   msg: Omit<ContactMessage, 'id' | 'createdAt'>
 ): Promise<ContactMessage> {
-  const db = ensureDb();
   const newMsg: ContactMessage = {
     ...msg,
     id: `msg-${Date.now()}-${Math.random().toString(36).substring(2, 7)}`,
     createdAt: new Date().toISOString(),
   };
 
-  db.messages.unshift(newMsg);
-  writeDb(db);
-  return newMsg;
+  try {
+    const db = getFirestoreDb();
+    await setDoc(
+      doc(db, COLLECTIONS.MESSAGES, newMsg.id),
+      stripUndefined(newMsg as unknown as Record<string, unknown>)
+    );
+    mirrorLocalDb((dbData) => {
+      dbData.messages.unshift(newMsg);
+      return dbData;
+    });
+    return newMsg;
+  } catch (error) {
+    // In local dev keep fallback mirror if Firestore isn't ready yet
+    let localSaved = false;
+    try {
+      if (!fs.existsSync(DATA_DIR)) {
+        fs.mkdirSync(DATA_DIR, { recursive: true });
+      }
+      const current = readLocalDb();
+      current.messages.unshift(newMsg);
+      const tempFile = `${DB_FILE_PATH}.${Date.now()}.tmp`;
+      fs.writeFileSync(tempFile, JSON.stringify(current, null, 2), 'utf-8');
+      fs.renameSync(tempFile, DB_FILE_PATH);
+      localSaved = true;
+    } catch {
+      localSaved = false;
+    }
+
+    if (localSaved) {
+      console.warn('Contact saved locally because Firestore write failed:', formatFirestoreError(error));
+      return newMsg;
+    }
+
+    throw new Error(formatFirestoreError(error));
+  }
 }
 
 export async function getContactMessages(): Promise<ContactMessage[]> {
-  const db = ensureDb();
-  return db.messages;
+  const remoteMessages = await tryReadCollection<ContactMessage>(COLLECTIONS.MESSAGES);
+  const list = remoteMessages ?? readLocalDb().messages;
+  return [...list].sort(
+    (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
+  );
+}
+
+export async function deleteContactMessage(id: string): Promise<boolean> {
+  try {
+    const db = getFirestoreDb();
+    await deleteDoc(doc(db, COLLECTIONS.MESSAGES, id));
+    mirrorLocalDb((dbData) => ({
+      ...dbData,
+      messages: dbData.messages.filter((m) => m.id !== id),
+    }));
+    return true;
+  } catch (error) {
+    throw new Error(formatFirestoreError(error));
+  }
 }

@@ -64,3 +64,35 @@ export interface DatabaseData {
   videos: YouTubeVideo[];
   messages: ContactMessage[];
 }
+
+export type StorageFolder = 'posts' | 'projects' | 'gallery';
+
+export interface UploadedImageItem {
+  name: string;
+  fullPath: string;
+  url: string;
+  size: number;
+  contentType: string;
+  folder: StorageFolder;
+  timeCreated: string;
+}
+
+export interface StorageHealthStatus {
+  bucket: string;
+  storageConnected: boolean;
+  storageError?: string;
+}
+
+export interface FirebaseHealthStatus {
+  projectId: string;
+  storageBucket: string;
+  firestoreConnected: boolean;
+  firestoreError?: string;
+  seeded: boolean;
+  counts: {
+    posts: number;
+    projects: number;
+    videos: number;
+    messages: number;
+  };
+}

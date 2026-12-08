@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { revalidatePath } from 'next/cache';
 import { verifyAdminSession } from '@/lib/auth';
 import { getAllPosts, savePost, deletePost } from '@/lib/db';
 
@@ -43,10 +44,14 @@ export async function POST(request: Request) {
       views: 0,
     });
 
+    revalidatePath('/', 'layout');
     return NextResponse.json({ success: true, post: saved });
   } catch (err) {
     console.error('Post saving error:', err);
-    return NextResponse.json({ error: 'Xəta baş verdi' }, { status: 500 });
+    return NextResponse.json(
+      { error: err instanceof Error ? err.message : 'Xəta baş verdi' },
+      { status: 500 }
+    );
   }
 }
 
@@ -63,6 +68,14 @@ export async function DELETE(request: Request) {
     return NextResponse.json({ error: 'ID qeyd edilməyib' }, { status: 400 });
   }
 
-  const deleted = await deletePost(id);
-  return NextResponse.json({ success: deleted });
+  try {
+    const deleted = await deletePost(id);
+    revalidatePath('/', 'layout');
+    return NextResponse.json({ success: deleted });
+  } catch (err) {
+    return NextResponse.json(
+      { error: err instanceof Error ? err.message : 'Silinmə zamanı xəta baş verdi' },
+      { status: 500 }
+    );
+  }
 }

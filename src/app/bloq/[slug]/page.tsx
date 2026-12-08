@@ -2,7 +2,7 @@ import { notFound } from 'next/navigation';
 import Image from 'next/image';
 import Link from 'next/link';
 import { Metadata } from 'next';
-import { getPostBySlug, getAllPosts } from '@/lib/db';
+import { getPostBySlug } from '@/lib/db';
 import { generateArticleJsonLd, SITE_CONFIG } from '@/lib/seo';
 import JsonLd from '@/components/JsonLd';
 import {
@@ -20,6 +20,8 @@ import {
 interface BlogPostPageProps {
   params: Promise<{ slug: string }>;
 }
+
+export const dynamic = 'force-dynamic';
 
 export async function generateMetadata({ params }: BlogPostPageProps): Promise<Metadata> {
   const { slug } = await params;
@@ -52,11 +54,6 @@ export async function generateMetadata({ params }: BlogPostPageProps): Promise<M
       images: [post.coverImage],
     },
   };
-}
-
-export async function generateStaticParams() {
-  const posts = await getAllPosts();
-  return posts.map((p) => ({ slug: p.slug }));
 }
 
 export default async function BlogPostPage({ params }: BlogPostPageProps) {

@@ -2,7 +2,7 @@ import { notFound } from 'next/navigation';
 import Image from 'next/image';
 import Link from 'next/link';
 import { Metadata } from 'next';
-import { getProjectBySlug, getAllProjects } from '@/lib/db';
+import { getProjectBySlug } from '@/lib/db';
 import { generateProjectJsonLd, SITE_CONFIG } from '@/lib/seo';
 import JsonLd from '@/components/JsonLd';
 import {
@@ -21,6 +21,8 @@ import { GitHubIcon } from '@/components/Icons';
 interface ProjectDetailPageProps {
   params: Promise<{ slug: string }>;
 }
+
+export const dynamic = 'force-dynamic';
 
 export async function generateMetadata({ params }: ProjectDetailPageProps): Promise<Metadata> {
   const { slug } = await params;
@@ -48,11 +50,6 @@ export async function generateMetadata({ params }: ProjectDetailPageProps): Prom
       images: [project.imageUrl],
     },
   };
-}
-
-export async function generateStaticParams() {
-  const projects = await getAllProjects();
-  return projects.map((p) => ({ slug: p.slug }));
 }
 
 export default async function ProjectDetailPage({ params }: ProjectDetailPageProps) {

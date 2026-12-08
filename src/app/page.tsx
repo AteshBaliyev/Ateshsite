@@ -7,6 +7,8 @@ import YouTubeSection from '@/components/YouTubeSection';
 import BlogSection from '@/components/BlogSection';
 import ContactSection from '@/components/ContactSection';
 
+export const dynamic = 'force-dynamic';
+
 export default async function HomePage() {
   const [posts, projects, videos] = await Promise.all([
     getAllPosts(),

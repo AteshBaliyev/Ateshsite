@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { revalidatePath } from 'next/cache';
 import { verifyN8nWebhookKey } from '@/lib/auth';
 import { savePost, saveVideo, saveProject } from '@/lib/db';
 
@@ -25,16 +26,19 @@ export async function POST(request: Request) {
 
     if (type === 'post') {
       const saved = await savePost(data);
+      revalidatePath('/', 'layout');
       return NextResponse.json({ success: true, type: 'post', result: saved });
     }
 
     if (type === 'video') {
       const saved = await saveVideo(data);
+      revalidatePath('/', 'layout');
       return NextResponse.json({ success: true, type: 'video', result: saved });
     }
 
     if (type === 'project') {
       const saved = await saveProject(data);
+      revalidatePath('/', 'layout');
       return NextResponse.json({ success: true, type: 'project', result: saved });
     }
 

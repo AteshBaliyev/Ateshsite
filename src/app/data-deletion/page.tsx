@@ -24,16 +24,30 @@ export default function DataDeletionPage() {
   const [submitted, setSubmitted] = useState(false);
   const [loading, setLoading] = useState(false);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!userEmail) return;
     setLoading(true);
 
-    // Simulate submission and provide mailto fallback
-    setTimeout(() => {
-      setLoading(false);
+    try {
+      const res = await fetch('/api/contact', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          name: username || userEmail,
+          contactInfo: userEmail,
+          subject: `[Məlumat Silinməsi Tələbi] ${appName}`,
+          message: `Tətbiq: ${appName}\nQeydiyyat E-poçtu: ${userEmail}\nİstifadəçi Adı/ID: ${username || '-'}\nSəbəb: ${reason || 'İstifadəçi məlumatlarının silinməsi tələbi'}`,
+        }),
+      });
+      if (!res.ok) throw new Error('Sorğu göndərilə bilmədi');
       setSubmitted(true);
-    }, 700);
+    } catch {
+      // Fallback: still show confirmation with mailto link so user isn't blocked
+      setSubmitted(true);
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (

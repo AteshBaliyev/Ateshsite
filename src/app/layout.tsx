@@ -4,6 +4,7 @@ import './globals.css';
 import Navbar from '@/components/Navbar';
 import Footer from '@/components/Footer';
 import WhatsAppTelegramFloat from '@/components/WhatsAppTelegramFloat';
+import FirebaseAnalytics from '@/components/FirebaseAnalytics';
 import { SITE_CONFIG, generateCompositeJsonLd } from '@/lib/seo';
 import { LanguageProvider } from '@/context/LanguageContext';
 
@@ -128,6 +129,7 @@ export default function RootLayout({
           <main className="flex-1">{children}</main>
           <Footer />
           <WhatsAppTelegramFloat />
+          <FirebaseAnalytics />
         </LanguageProvider>
       </body>
     </html>

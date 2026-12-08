@@ -3,6 +3,8 @@ import { getAllProjects } from '@/lib/db';
 import ProjectsSection from '@/components/ProjectsSection';
 import { SITE_CONFIG } from '@/lib/seo';
 
+export const dynamic = 'force-dynamic';
+
 export const metadata: Metadata = {
   title: 'Layihələr & Hakaton Qalibiyyətləri',
   description: 'Atəş Balıyev tərəfindən hazırlanmış rəqəmsal layihələr: Bondify, Fermerim.az, AiXəbər, Baliyews Studio mobil oyunları, TransportTech və SAF 2025 hakaton qələbələri.',

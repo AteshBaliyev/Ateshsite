@@ -1,10 +1,19 @@
 'use client';
 
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import Image from 'next/image';
-import { Post, Project, YouTubeVideo, ContactMessage } from '@/types';
+import {
+  Post,
+  Project,
+  YouTubeVideo,
+  ContactMessage,
+  FirebaseHealthStatus,
+  StorageHealthStatus,
+  UploadedImageItem,
+  StorageFolder,
+} from '@/types';
 import {
   FileText,
   FolderGit2,
@@ -17,15 +26,36 @@ import {
   Shield,
   Bot,
   CheckCircle,
-  Code
+  Code,
+  Flame,
+  Image as ImageIcon,
+  Upload,
+  RefreshCw,
+  Copy,
+  Check,
+  AlertTriangle,
+  Database,
+  Loader2,
 } from 'lucide-react';
 import { YouTubeIcon } from '@/components/Icons';
+import AdminImageField from '@/components/AdminImageField';
 
 interface AdminDashboardProps {
   initialPosts: Post[];
   initialProjects: Project[];
   initialVideos: YouTubeVideo[];
   initialMessages: ContactMessage[];
+  initialFirebaseHealth: FirebaseHealthStatus;
+  initialImages: UploadedImageItem[];
+  initialStorageHealth: StorageHealthStatus;
+}
+
+function formatBytes(bytes: number): string {
+  if (!bytes) return '0 KB';
+  if (bytes < 1024 * 1024) {
+    return `${Math.max(1, Math.round(bytes / 1024))} KB`;
+  }
+  return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
 }
 
 export default function AdminDashboard({
@@ -33,31 +63,178 @@ export default function AdminDashboard({
   initialProjects,
   initialVideos,
   initialMessages,
+  initialFirebaseHealth,
+  initialImages,
+  initialStorageHealth,
 }: AdminDashboardProps) {
   const router = useRouter();
-  const [activeTab, setActiveTab] = useState<'posts' | 'projects' | 'videos' | 'messages' | 'automation'>('posts');
+  const mediaUploadRef = useRef<HTMLInputElement>(null);
+
+  const [activeTab, setActiveTab] = useState<
+    'posts' | 'projects' | 'media' | 'videos' | 'messages' | 'automation'
+  >('posts');
 
   const [posts, setPosts] = useState<Post[]>(initialPosts);
   const [projects, setProjects] = useState<Project[]>(initialProjects);
   const [videos, setVideos] = useState<YouTubeVideo[]>(initialVideos);
-  const [messages] = useState<ContactMessage[]>(initialMessages);
+  const [messages, setMessages] = useState<ContactMessage[]>(initialMessages);
+  const [images, setImages] = useState<UploadedImageItem[]>(initialImages);
+
+  const [firebaseHealth, setFirebaseHealth] = useState<FirebaseHealthStatus>(initialFirebaseHealth);
+  const [storageHealth, setStorageHealth] = useState<StorageHealthStatus>(initialStorageHealth);
 
   // Modal states
   const [postModalOpen, setPostModalOpen] = useState(false);
-  const [editingPost, setEditingPost] = useState<Partial<Post> | null>(null);
+  const [editingPost, setEditingPost] = useState<
+    (Partial<Omit<Post, 'tags'>> & { tags?: string[] | string }) | null
+  >(null);
 
   const [projectModalOpen, setProjectModalOpen] = useState(false);
-  const [editingProject, setEditingProject] = useState<Partial<Project> | null>(null);
+  const [editingProject, setEditingProject] = useState<
+    (Partial<Omit<Project, 'techStack'>> & { techStack?: string[] | string }) | null
+  >(null);
 
   const [videoModalOpen, setVideoModalOpen] = useState(false);
   const [editingVideo, setEditingVideo] = useState<Partial<YouTubeVideo> | null>(null);
+
+  const [mediaFolder, setMediaFolder] = useState<StorageFolder>('gallery');
+  const [uploadingMedia, setUploadingMedia] = useState(false);
+  const [syncLoading, setSyncLoading] = useState(false);
+  const [copiedPath, setCopiedPath] = useState<string | null>(null);
 
   const [loading, setLoading] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
 
   const showNotice = (msg: string) => {
     setNotice(msg);
-    setTimeout(() => setNotice(null), 4000);
+    setTimeout(() => setNotice(null), 5000);
+  };
+
+  // REFRESH FIREBASE STATUS & CONTENT
+  const refreshFirebaseData = async () => {
+    setSyncLoading(true);
+    try {
+      const [statusRes, uploadRes, postsRes, projectsRes, videosRes, msgRes] = await Promise.all([
+        fetch('/api/admin/firebase'),
+        fetch('/api/admin/upload'),
+        fetch('/api/admin/posts'),
+        fetch('/api/admin/projects'),
+        fetch('/api/admin/videos'),
+        fetch('/api/admin/messages'),
+      ]);
+
+      if (statusRes.ok) {
+        const statusData = await statusRes.json();
+        setFirebaseHealth(statusData.firestore);
+        setStorageHealth(statusData.storage);
+      }
+      if (uploadRes.ok) {
+        const uploadData = await uploadRes.json();
+        setImages(uploadData.images || []);
+        if (uploadData.health) setStorageHealth(uploadData.health);
+      }
+      if (postsRes.ok) setPosts(await postsRes.json());
+      if (projectsRes.ok) setProjects(await projectsRes.json());
+      if (videosRes.ok) setVideos(await videosRes.json());
+      if (msgRes.ok) setMessages(await msgRes.json());
+
+      showNotice('Firebase statusu və məlumatlar yeniləndi!');
+    } catch {
+      alert('Firebase məlumatlarını yeniləmək mümkün olmadı');
+    } finally {
+      setSyncLoading(false);
+    }
+  };
+
+  // SEED DATA OR MIGRATE IMAGES TO FIREBASE
+  const handleFirebaseAction = async (action: 'seed' | 'migrate-images') => {
+    setSyncLoading(true);
+    try {
+      const res = await fetch('/api/admin/firebase', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action, force: true }),
+      });
+
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Firebase əməliyyatı alınmadı');
+
+      await refreshFirebaseData();
+      if (action === 'seed') {
+        showNotice(
+          `Yazılar və layihələr Firebase Firestore-a köçürüldü! (${data.counts.posts} yazı, ${data.counts.projects} layihə, ${data.counts.videos} video)`
+        );
+      } else {
+        showNotice(
+          `Şəkillərin Firebase Storage köçürülməsi tamamlandı! Köçürülən: ${data.migratedCount}, Ötürülən: ${data.skippedCount}`
+        );
+      }
+    } catch (err) {
+      alert(err instanceof Error ? err.message : 'Xəta baş verdi');
+    } finally {
+      setSyncLoading(false);
+    }
+  };
+
+  // UPLOAD IMAGE FROM MEDIA TAB
+  const handleMediaUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    setUploadingMedia(true);
+    try {
+      const formData = new FormData();
+      formData.append('file', file);
+      formData.append('folder', mediaFolder);
+
+      const res = await fetch('/api/admin/upload', {
+        method: 'POST',
+        body: formData,
+      });
+
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Şəkil yüklənmədi');
+
+      setImages((prev) => [data.image, ...prev]);
+      showNotice('Şəkil Firebase Storage-ə uğurla yükləndi!');
+    } catch (err) {
+      alert(err instanceof Error ? err.message : 'Şəkil yüklənərkən xəta baş verdi');
+    } finally {
+      setUploadingMedia(false);
+      if (mediaUploadRef.current) {
+        mediaUploadRef.current.value = '';
+      }
+    }
+  };
+
+  const handleDeleteImage = async (fullPath: string) => {
+    if (!confirm('Bu şəkli Firebase Storage-dən silmək istədiyinizdən əminsiniz?')) return;
+    setLoading(true);
+    try {
+      const res = await fetch(`/api/admin/upload?path=${encodeURIComponent(fullPath)}`, {
+        method: 'DELETE',
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error);
+
+      setImages((prev) => prev.filter((img) => img.fullPath !== fullPath));
+      showNotice('Şəkil Firebase Storage-dən silindi!');
+    } catch (err) {
+      alert(err instanceof Error ? err.message : 'Silinmə zamanı xəta baş verdi');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleCopyUrl = async (item: UploadedImageItem) => {
+    try {
+      await navigator.clipboard.writeText(item.url);
+      setCopiedPath(item.fullPath);
+      showNotice('Firebase şəkil linki panoya kopyalandı!');
+      setTimeout(() => setCopiedPath(null), 2500);
+    } catch {
+      alert('Link kopyalana bilmədi');
+    }
   };
 
   // LOGOUT
@@ -85,10 +262,10 @@ export default function AdminDashboard({
 
       if (editingPost.id) {
         setPosts(posts.map((p) => (p.id === data.post.id ? data.post : p)));
-        showNotice('Post uğurla yeniləndi!');
+        showNotice('Yazı Firebase Firestore-da yeniləndi!');
       } else {
         setPosts([data.post, ...posts]);
-        showNotice('Yeni post uğurla əlavə edildi!');
+        showNotice('Yeni yazı Firebase Firestore-a əlavə edildi!');
       }
 
       setPostModalOpen(false);
@@ -106,12 +283,12 @@ export default function AdminDashboard({
 
     try {
       const res = await fetch(`/api/admin/posts?id=${id}`, { method: 'DELETE' });
-      if (res.ok) {
-        setPosts(posts.filter((p) => p.id !== id));
-        showNotice('Post silindi!');
-      }
-    } catch {
-      alert('Silinmə zamanı xəta baş verdi');
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error);
+      setPosts(posts.filter((p) => p.id !== id));
+      showNotice('Yazı Firebase Firestore-dan silindi!');
+    } catch (err) {
+      alert(err instanceof Error ? err.message : 'Silinmə zamanı xəta baş verdi');
     } finally {
       setLoading(false);
     }
@@ -135,10 +312,10 @@ export default function AdminDashboard({
 
       if (editingProject.id) {
         setProjects(projects.map((p) => (p.id === data.project.id ? data.project : p)));
-        showNotice('Layihə uğurla yeniləndi!');
+        showNotice('Layihə Firebase Firestore-da yeniləndi!');
       } else {
         setProjects([data.project, ...projects]);
-        showNotice('Yeni layihə əlavə edildi!');
+        showNotice('Yeni layihə Firebase Firestore-a əlavə edildi!');
       }
 
       setProjectModalOpen(false);
@@ -156,12 +333,12 @@ export default function AdminDashboard({
 
     try {
       const res = await fetch(`/api/admin/projects?id=${id}`, { method: 'DELETE' });
-      if (res.ok) {
-        setProjects(projects.filter((p) => p.id !== id));
-        showNotice('Layihə silindi!');
-      }
-    } catch {
-      alert('Silinmə zamanı xəta baş verdi');
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error);
+      setProjects(projects.filter((p) => p.id !== id));
+      showNotice('Layihə Firebase Firestore-dan silindi!');
+    } catch (err) {
+      alert(err instanceof Error ? err.message : 'Silinmə zamanı xəta baş verdi');
     } finally {
       setLoading(false);
     }
@@ -185,10 +362,10 @@ export default function AdminDashboard({
 
       if (editingVideo.id) {
         setVideos(videos.map((v) => (v.id === data.video.id ? data.video : v)));
-        showNotice('Video uğurla yeniləndi!');
+        showNotice('Video Firebase Firestore-da yeniləndi!');
       } else {
         setVideos([data.video, ...videos]);
-        showNotice('Yeni video əlavə edildi!');
+        showNotice('Yeni video Firebase Firestore-a əlavə edildi!');
       }
 
       setVideoModalOpen(false);
@@ -206,12 +383,30 @@ export default function AdminDashboard({
 
     try {
       const res = await fetch(`/api/admin/videos?id=${id}`, { method: 'DELETE' });
-      if (res.ok) {
-        setVideos(videos.filter((v) => v.id !== id));
-        showNotice('Video silindi!');
-      }
-    } catch {
-      alert('Silinmə zamanı xəta baş verdi');
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error);
+      setVideos(videos.filter((v) => v.id !== id));
+      showNotice('Video Firebase Firestore-dan silindi!');
+    } catch (err) {
+      alert(err instanceof Error ? err.message : 'Silinmə zamanı xəta baş verdi');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  // MESSAGE DELETE
+  const handleDeleteMessage = async (id: string) => {
+    if (!confirm('Bu müraciəti silmək istədiyinizdən əminsiniz?')) return;
+    setLoading(true);
+
+    try {
+      const res = await fetch(`/api/admin/messages?id=${id}`, { method: 'DELETE' });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error);
+      setMessages(messages.filter((m) => m.id !== id));
+      showNotice('Müraciət silindi!');
+    } catch (err) {
+      alert(err instanceof Error ? err.message : 'Silinmə zamanı xəta baş verdi');
     } finally {
       setLoading(false);
     }
@@ -238,7 +433,9 @@ export default function AdminDashboard({
                   Atəş Balıyev Admin Paneli
                   <Shield className="w-3.5 h-3.5 text-amber-400" />
                 </h1>
-                <p className="text-[11px] text-amber-400/80">Təhlükəsiz Məlumat İdarəetmə Mərkəzi</p>
+                <p className="text-[11px] text-amber-400/80">
+                  Firebase Cloud Firestore & Storage İdarəetmə Mərkəzi
+                </p>
               </div>
             </div>
 
@@ -273,8 +470,106 @@ export default function AdminDashboard({
           </div>
         )}
 
+        {/* Firebase Integration Status Card */}
+        <div className="mb-8 p-5 rounded-2xl bg-gradient-to-r from-[#0d111e] via-[#111526] to-[#0c0e18] border border-amber-500/25 shadow-lg">
+          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+            <div className="space-y-1.5">
+              <div className="flex flex-wrap items-center gap-2">
+                <Flame className="w-5 h-5 text-amber-400" />
+                <span className="text-sm font-bold text-white">
+                  Firebase İnteqrasiyası ({firebaseHealth.projectId})
+                </span>
+                <span
+                  className={`text-[11px] font-bold px-2.5 py-0.5 rounded-full border ${
+                    firebaseHealth.firestoreConnected
+                      ? 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30'
+                      : 'bg-amber-500/15 text-amber-300 border-amber-500/30'
+                  }`}
+                >
+                  Firestore: {firebaseHealth.firestoreConnected ? 'Bağlıdır' : 'Gözləyir'}
+                </span>
+                <span
+                  className={`text-[11px] font-bold px-2.5 py-0.5 rounded-full border ${
+                    storageHealth.storageConnected
+                      ? 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30'
+                      : 'bg-amber-500/15 text-amber-300 border-amber-500/30'
+                  }`}
+                >
+                  Storage: {storageHealth.storageConnected ? 'Bağlıdır' : 'Gözləyir'}
+                </span>
+              </div>
+
+              {(!firebaseHealth.firestoreConnected || !storageHealth.storageConnected) && (
+                <div className="text-xs text-amber-200/90 flex items-start gap-2 pt-1">
+                  <AlertTriangle className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
+                  <div className="space-y-1">
+                    {!firebaseHealth.firestoreConnected && (
+                      <p>
+                        <strong>Firestore:</strong> {firebaseHealth.firestoreError}{' '}
+                        <a
+                          href={`https://console.firebase.google.com/project/${firebaseHealth.projectId}/firestore`}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="underline text-amber-300 font-semibold"
+                        >
+                          Console-da Aç ↗
+                        </a>
+                      </p>
+                    )}
+                    {!storageHealth.storageConnected && (
+                      <p>
+                        <strong>Storage:</strong> {storageHealth.storageError}{' '}
+                        <a
+                          href={`https://console.firebase.google.com/project/${firebaseHealth.projectId}/storage`}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="underline text-amber-300 font-semibold"
+                        >
+                          Console-da Aç ↗
+                        </a>
+                      </p>
+                    )}
+                  </div>
+                </div>
+              )}
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
+              <button
+                type="button"
+                disabled={syncLoading}
+                onClick={() => handleFirebaseAction('seed')}
+                className="flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold bg-amber-500/15 text-amber-300 border border-amber-500/30 hover:bg-amber-500/25 transition disabled:opacity-50"
+              >
+                <Database className="w-3.5 h-3.5" />
+                <span>Yazıları Firebase-ə Köçür</span>
+              </button>
+
+              <button
+                type="button"
+                disabled={syncLoading}
+                onClick={() => handleFirebaseAction('migrate-images')}
+                className="flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold bg-sky-500/15 text-sky-300 border border-sky-500/30 hover:bg-sky-500/25 transition disabled:opacity-50"
+              >
+                <ImageIcon className="w-3.5 h-3.5" />
+                <span>Şəkilləri Storage-ə Köçür</span>
+              </button>
+
+              <button
+                type="button"
+                disabled={syncLoading}
+                onClick={refreshFirebaseData}
+                className="flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold bg-slate-800 text-slate-200 border border-slate-700 hover:bg-slate-700 transition disabled:opacity-50"
+              >
+                <RefreshCw className={`w-3.5 h-3.5 ${syncLoading ? 'animate-spin' : ''}`} />
+                <span>Yoxla</span>
+              </button>
+            </div>
+          </div>
+        </div>
+
         {/* Dashboard Stats */}
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-8">
+        <div className="grid grid-cols-2 md:grid-cols-5 gap-4 mb-8">
           <div className="card-luxury p-4">
             <div className="flex items-center justify-between text-slate-400 text-xs mb-1">
               <span>Məqalələr</span>
@@ -293,13 +588,21 @@ export default function AdminDashboard({
 
           <div className="card-luxury p-4">
             <div className="flex items-center justify-between text-slate-400 text-xs mb-1">
+              <span>Firebase Şəkillər</span>
+              <ImageIcon className="w-4 h-4 text-sky-400" />
+            </div>
+            <div className="text-2xl font-bold text-white">{images.length}</div>
+          </div>
+
+          <div className="card-luxury p-4">
+            <div className="flex items-center justify-between text-slate-400 text-xs mb-1">
               <span>YouTube Videoları</span>
               <YouTubeIcon className="w-4 h-4 text-red-400" />
             </div>
             <div className="text-2xl font-bold text-white">{videos.length}</div>
           </div>
 
-          <div className="card-luxury p-4">
+          <div className="card-luxury p-4 col-span-2 md:col-span-1">
             <div className="flex items-center justify-between text-slate-400 text-xs mb-1">
               <span>Müraciətlər</span>
               <MessageSquare className="w-4 h-4 text-emerald-400" />
@@ -319,7 +622,7 @@ export default function AdminDashboard({
             }`}
           >
             <FileText className="w-4 h-4" />
-            <span>Bloq Postları ({posts.length})</span>
+            <span>Bloq Yazıları ({posts.length})</span>
           </button>
 
           <button
@@ -332,6 +635,18 @@ export default function AdminDashboard({
           >
             <FolderGit2 className="w-4 h-4" />
             <span>Layihələr & Qələbələr ({projects.length})</span>
+          </button>
+
+          <button
+            onClick={() => setActiveTab('media')}
+            className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-semibold transition shrink-0 ${
+              activeTab === 'media'
+                ? 'bg-amber-500 text-black shadow-lg shadow-amber-500/20'
+                : 'text-slate-400 hover:text-white hover:bg-slate-800/40'
+            }`}
+          >
+            <ImageIcon className="w-4 h-4" />
+            <span>Şəkillər / Storage ({images.length})</span>
           </button>
 
           <button
@@ -375,7 +690,7 @@ export default function AdminDashboard({
         {activeTab === 'posts' && (
           <div className="space-y-4">
             <div className="flex items-center justify-between">
-              <h2 className="text-lg font-bold text-white">Bloq Məqalələri</h2>
+              <h2 className="text-lg font-bold text-white">Bloq Məqalələri (Firestore)</h2>
               <button
                 onClick={() => {
                   setEditingPost({
@@ -383,7 +698,7 @@ export default function AdminDashboard({
                     slug: '',
                     excerpt: '',
                     content: '',
-                    coverImage: 'https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?auto=format&fit=crop&w=1200&q=80',
+                    coverImage: '',
                     category: 'Süni İntellekt',
                     tags: ['AI', 'Automation'],
                     readTime: '5 dəqiqə',
@@ -404,16 +719,28 @@ export default function AdminDashboard({
                   key={post.id}
                   className="card-luxury p-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4"
                 >
-                  <div className="space-y-1">
-                    <div className="flex items-center gap-2">
-                      <span className="badge-gold text-[10px] px-2 py-0.5 rounded-full font-bold">
-                        {post.category}
-                      </span>
-                      <span className="text-[11px] text-slate-400">{post.readTime}</span>
+                  <div className="flex items-start gap-4">
+                    {post.coverImage && (
+                      <div className="w-20 h-14 rounded-lg overflow-hidden border border-slate-800 shrink-0 bg-slate-900 hidden sm:block">
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img
+                          src={post.coverImage}
+                          alt={post.title}
+                          className="w-full h-full object-cover"
+                        />
+                      </div>
+                    )}
+                    <div className="space-y-1">
+                      <div className="flex items-center gap-2">
+                        <span className="badge-gold text-[10px] px-2 py-0.5 rounded-full font-bold">
+                          {post.category}
+                        </span>
+                        <span className="text-[11px] text-slate-400">{post.readTime}</span>
+                      </div>
+                      <h3 className="font-bold text-white text-base">{post.title}</h3>
+                      <p className="text-xs text-slate-400 line-clamp-1">{post.excerpt}</p>
+                      <p className="text-[10px] text-amber-400/80">Slug: /bloq/{post.slug}</p>
                     </div>
-                    <h3 className="font-bold text-white text-base">{post.title}</h3>
-                    <p className="text-xs text-slate-400 line-clamp-1">{post.excerpt}</p>
-                    <p className="text-[10px] text-amber-400/80">Slug: /bloq/{post.slug}</p>
                   </div>
 
                   <div className="flex items-center gap-2 shrink-0">
@@ -445,7 +772,7 @@ export default function AdminDashboard({
         {activeTab === 'projects' && (
           <div className="space-y-4">
             <div className="flex items-center justify-between">
-              <h2 className="text-lg font-bold text-white">Layihələr & Hakatonlar</h2>
+              <h2 className="text-lg font-bold text-white">Layihələr & Hakatonlar (Firestore)</h2>
               <button
                 onClick={() => {
                   setEditingProject({
@@ -455,7 +782,7 @@ export default function AdminDashboard({
                     category: 'Süni İntellekt & Sistem',
                     description: '',
                     fullDetails: '',
-                    imageUrl: 'https://images.unsplash.com/photo-1551288049-bebda4e38f71?auto=format&fit=crop&w=1200&q=80',
+                    imageUrl: '',
                     liveUrl: '',
                     githubUrl: '',
                     achievements: '',
@@ -477,26 +804,38 @@ export default function AdminDashboard({
                   key={proj.id}
                   className="card-luxury p-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4"
                 >
-                  <div className="space-y-1">
-                    <div className="flex items-center gap-2">
-                      <span className="badge-gold text-[10px] px-2 py-0.5 rounded-full font-bold">
-                        {proj.category}
-                      </span>
-                      {proj.achievements && (
-                        <span className="text-[10px] bg-amber-500/20 text-amber-300 px-2 py-0.5 rounded-full">
-                          ★ {proj.achievements}
+                  <div className="flex items-start gap-4">
+                    {proj.imageUrl && (
+                      <div className="w-20 h-14 rounded-lg overflow-hidden border border-slate-800 shrink-0 bg-slate-900 hidden sm:block">
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img
+                          src={proj.imageUrl}
+                          alt={proj.title}
+                          className="w-full h-full object-cover"
+                        />
+                      </div>
+                    )}
+                    <div className="space-y-1">
+                      <div className="flex items-center gap-2">
+                        <span className="badge-gold text-[10px] px-2 py-0.5 rounded-full font-bold">
+                          {proj.category}
                         </span>
-                      )}
-                    </div>
-                    <h3 className="font-bold text-white text-base">{proj.title}</h3>
-                    <p className="text-xs text-amber-400/90 font-medium">{proj.tagline}</p>
-                    <p className="text-xs text-slate-400 line-clamp-1">{proj.description}</p>
-                    <div className="flex flex-wrap gap-1 pt-1">
-                      {proj.techStack.map((t, idx) => (
-                        <span key={idx} className="text-[10px] px-1.5 py-0.5 rounded bg-slate-800 text-slate-300">
-                          {t}
-                        </span>
-                      ))}
+                        {proj.achievements && (
+                          <span className="text-[10px] bg-amber-500/20 text-amber-300 px-2 py-0.5 rounded-full">
+                            ★ {proj.achievements}
+                          </span>
+                        )}
+                      </div>
+                      <h3 className="font-bold text-white text-base">{proj.title}</h3>
+                      <p className="text-xs text-amber-400/90 font-medium">{proj.tagline}</p>
+                      <p className="text-xs text-slate-400 line-clamp-1">{proj.description}</p>
+                      <div className="flex flex-wrap gap-1 pt-1">
+                        {proj.techStack.map((t, idx) => (
+                          <span key={idx} className="text-[10px] px-1.5 py-0.5 rounded bg-slate-800 text-slate-300">
+                            {t}
+                          </span>
+                        ))}
+                      </div>
                     </div>
                   </div>
 
@@ -525,19 +864,127 @@ export default function AdminDashboard({
           </div>
         )}
 
-        {/* TAB 3: VIDEOS */}
+        {/* TAB 3: FIREBASE MEDIA STORAGE */}
+        {activeTab === 'media' && (
+          <div className="space-y-6">
+            <div className="card-luxury p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div>
+                <h2 className="text-lg font-bold text-white flex items-center gap-2">
+                  <ImageIcon className="w-5 h-5 text-amber-400" />
+                  <span>Firebase Storage — Şəkil Qalereyası</span>
+                </h2>
+                <p className="text-xs text-slate-400 mt-1">
+                  Yüklənən bütün şəkillər birbaşa <code>{storageHealth.bucket}</code> bulud yaddaşında saxlanılır (maks. 4 MB).
+                </p>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2.5">
+                <select
+                  value={mediaFolder}
+                  onChange={(e) => setMediaFolder(e.target.value as StorageFolder)}
+                  className="px-3 py-2 rounded-xl bg-[#090b14] border border-slate-700 text-xs text-white"
+                >
+                  <option value="gallery">Qovluq: gallery</option>
+                  <option value="posts">Qovluq: posts</option>
+                  <option value="projects">Qovluq: projects</option>
+                </select>
+
+                <input
+                  ref={mediaUploadRef}
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp,image/gif,image/avif"
+                  onChange={handleMediaUpload}
+                  className="hidden"
+                />
+
+                <button
+                  type="button"
+                  disabled={uploadingMedia}
+                  onClick={() => mediaUploadRef.current?.click()}
+                  className="gold-button px-4 py-2 rounded-xl text-xs font-bold flex items-center gap-2 disabled:opacity-50"
+                >
+                  {uploadingMedia ? (
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                  ) : (
+                    <Upload className="w-4 h-4" />
+                  )}
+                  <span>{uploadingMedia ? 'Yüklənir...' : 'Yeni Şəkil Yüklə'}</span>
+                </button>
+              </div>
+            </div>
+
+            {images.length === 0 ? (
+              <div className="card-luxury p-10 text-center space-y-2 text-slate-400 text-sm">
+                <ImageIcon className="w-10 h-10 text-slate-600 mx-auto" />
+                <p>Firebase Storage-də hələ şəkil yoxdur.</p>
+                <p className="text-xs text-slate-500">
+                  Yuxarıdakı &quot;Yeni Şəkil Yüklə&quot; və ya &quot;Şəkilləri Storage-ə Köçür&quot; düyməsindən istifadə edin.
+                </p>
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                {images.map((img) => (
+                  <div key={img.fullPath} className="card-luxury overflow-hidden flex flex-col">
+                    <div className="relative h-44 bg-slate-950 border-b border-slate-800/80">
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img src={img.url} alt={img.name} className="w-full h-full object-cover" />
+                      <span className="absolute top-2.5 left-2.5 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-black/75 text-amber-300 border border-amber-500/30">
+                        {img.folder}
+                      </span>
+                    </div>
+                    <div className="p-4 flex-1 flex flex-col justify-between gap-3">
+                      <div>
+                        <p className="text-xs font-semibold text-white truncate" title={img.name}>
+                          {img.name}
+                        </p>
+                        <p className="text-[11px] text-slate-400 mt-0.5">
+                          {formatBytes(img.size)} • {img.contentType}
+                        </p>
+                      </div>
+                      <div className="flex items-center justify-between gap-2 pt-2 border-t border-slate-800">
+                        <button
+                          type="button"
+                          onClick={() => handleCopyUrl(img)}
+                          className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs text-slate-200 transition"
+                        >
+                          {copiedPath === img.fullPath ? (
+                            <Check className="w-3.5 h-3.5 text-emerald-400" />
+                          ) : (
+                            <Copy className="w-3.5 h-3.5 text-amber-400" />
+                          )}
+                          <span>{copiedPath === img.fullPath ? 'Kopyalandı' : 'URL Kopyala'}</span>
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteImage(img.fullPath)}
+                          className="p-1.5 rounded-lg bg-red-950/40 text-red-400 border border-red-500/30 hover:bg-red-900/50 transition"
+                          title="Storage-dən sil"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* TAB 4: VIDEOS */}
         {activeTab === 'videos' && (
           <div className="space-y-4">
             <div className="flex items-center justify-between">
-              <h2 className="text-lg font-bold text-white">YouTube Qalereyası (AzMoney & The Systemic Mind)</h2>
+              <h2 className="text-lg font-bold text-white">YouTube Qalereyası (Firestore)</h2>
               <button
                 onClick={() => {
                   setEditingVideo({
                     videoId: '',
                     title: '',
-                    channelName: 'AzMoney',
+                    channelName: '@thebaliyev',
                     description: '',
-                    viewsDisplay: '10K baxış',
+                    viewsDisplay: '1K baxış',
                     publishedDate: '2026',
                   });
                   setVideoModalOpen(true);
@@ -553,14 +1000,20 @@ export default function AdminDashboard({
               {videos.map((vid) => (
                 <div key={vid.id} className="card-luxury p-4 flex flex-col justify-between">
                   <div>
-                    <span className={`text-[10px] font-bold px-2 py-0.5 rounded shadow ${
-                      vid.channelName === 'AzMoney' ? 'bg-amber-500 text-black' : 'bg-cyan-600 text-white'
-                    }`}>
+                    <span
+                      className={`text-[10px] font-bold px-2 py-0.5 rounded shadow ${
+                        vid.channelName === 'AzMoney'
+                          ? 'bg-amber-500 text-black'
+                          : 'bg-cyan-600 text-white'
+                      }`}
+                    >
                       {vid.channelName}
                     </span>
                     <h3 className="font-bold text-white text-sm mt-2 line-clamp-2">{vid.title}</h3>
                     <p className="text-xs text-slate-400 mt-1 line-clamp-2">{vid.description}</p>
-                    <p className="text-[11px] text-amber-400/80 mt-2">ID: {vid.videoId} • {vid.viewsDisplay}</p>
+                    <p className="text-[11px] text-amber-400/80 mt-2">
+                      ID: {vid.videoId} • {vid.viewsDisplay}
+                    </p>
                   </div>
 
                   <div className="mt-4 pt-3 border-t border-slate-800 flex items-center justify-between">
@@ -598,10 +1051,10 @@ export default function AdminDashboard({
           </div>
         )}
 
-        {/* TAB 4: MESSAGES */}
+        {/* TAB 5: MESSAGES */}
         {activeTab === 'messages' && (
           <div className="space-y-4">
-            <h2 className="text-lg font-bold text-white">Saytdan Daxil Olan Müraciətlər</h2>
+            <h2 className="text-lg font-bold text-white">Saytdan Daxil Olan Müraciətlər (Firestore)</h2>
             {messages.length === 0 ? (
               <div className="card-luxury p-8 text-center text-slate-400 text-sm">
                 Hələ heç bir əlaqə müraciəti qeydə alınmayıb.
@@ -610,16 +1063,25 @@ export default function AdminDashboard({
               <div className="space-y-3">
                 {messages.map((m) => (
                   <div key={m.id} className="card-luxury p-5 space-y-2">
-                    <div className="flex items-center justify-between">
+                    <div className="flex items-center justify-between gap-2">
                       <h3 className="font-bold text-white text-base">{m.name}</h3>
-                      <span className="text-[11px] text-slate-400">
-                        {new Date(m.createdAt).toLocaleString('az-AZ')}
-                      </span>
+                      <div className="flex items-center gap-3">
+                        <span className="text-[11px] text-slate-400">
+                          {new Date(m.createdAt).toLocaleString('az-AZ')}
+                        </span>
+                        <button
+                          onClick={() => handleDeleteMessage(m.id)}
+                          className="p-1.5 rounded-lg bg-red-950/40 text-red-400 border border-red-500/30 hover:bg-red-900/50 transition"
+                          title="Müraciəti sil"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
                     </div>
                     <div className="text-xs text-amber-400 font-semibold">
                       Əlaqə: {m.contactInfo} {m.subject && `• Mövzu: ${m.subject}`}
                     </div>
-                    <p className="text-sm text-slate-300 bg-[#070910] p-3 rounded-lg border border-slate-800">
+                    <p className="text-sm text-slate-300 bg-[#070910] p-3 rounded-lg border border-slate-800 whitespace-pre-line">
                       {m.message}
                     </p>
                   </div>
@@ -629,7 +1091,7 @@ export default function AdminDashboard({
           </div>
         )}
 
-        {/* TAB 5: AUTOMATION & N8N */}
+        {/* TAB 6: AUTOMATION & N8N */}
         {activeTab === 'automation' && (
           <div className="space-y-6">
             <div>
@@ -638,7 +1100,7 @@ export default function AdminDashboard({
                 n8n Webhook və Avtomatlaşdırma İnterfeysi
               </h2>
               <p className="text-xs text-slate-400 mt-1">
-                Saytınız n8n, Zapier və ya xüsusi süni intellekt botları ilə tam inteqrasiyaya hazırdır.
+                Saytınız n8n, Zapier və ya xüsusi süni intellekt botları ilə tam inteqrasiyaya hazırdır (avtomatik Firebase Firestore-a yazır).
               </p>
             </div>
 
@@ -672,7 +1134,7 @@ export default function AdminDashboard({
     "slug": "avtomatik-ai-bloq-yazisi",
     "excerpt": "n8n tərəfindən avtomatik generasiya edilmiş məqalə.",
     "content": "Buraya məqalə mətni daxil edilir...",
-    "coverImage": "https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe",
+    "coverImage": "https://firebasestorage.googleapis.com/...",
     "category": "Süni İntellekt",
     "tags": ["AI", "Automation"],
     "readTime": "4 dəqiqə"
@@ -688,7 +1150,7 @@ export default function AdminDashboard({
       {/* POST MODAL */}
       {postModalOpen && editingPost && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm overflow-y-auto">
-          <div className="relative w-full max-w-2xl bg-[#0c0e18] border border-amber-500/30 rounded-2xl p-6 shadow-2xl my-8">
+          <div className="relative w-full max-w-2xl bg-[#0c0e18] border border-amber-500/30 rounded-2xl p-6 shadow-2xl my-8 max-h-[92vh] overflow-y-auto">
             <h3 className="text-lg font-bold text-white mb-4">
               {editingPost.id ? 'Məqaləni Redaktə Et' : 'Yeni Məqalə Əlavə Et'}
             </h3>
@@ -705,7 +1167,7 @@ export default function AdminDashboard({
                 />
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div>
                   <label className="block text-xs font-semibold text-slate-300 mb-1">Slug *</label>
                   <input
@@ -725,14 +1187,40 @@ export default function AdminDashboard({
                     className="w-full px-3 py-2 rounded-lg bg-[#090b14] border border-slate-700 text-white text-sm"
                   />
                 </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-300 mb-1">Oxunma Müddəti</label>
+                  <input
+                    type="text"
+                    value={editingPost.readTime || ''}
+                    onChange={(e) => setEditingPost({ ...editingPost, readTime: e.target.value })}
+                    placeholder="5 dəqiqə"
+                    className="w-full px-3 py-2 rounded-lg bg-[#090b14] border border-slate-700 text-white text-sm"
+                  />
+                </div>
               </div>
 
+              <AdminImageField
+                label="Qapaq Şəkli (Firebase Storage və ya URL)"
+                value={editingPost.coverImage || ''}
+                folder="posts"
+                existingImages={images}
+                onChange={(url) => setEditingPost({ ...editingPost, coverImage: url })}
+                onUploaded={(item) => setImages((prev) => [item, ...prev])}
+              />
+
               <div>
-                <label className="block text-xs font-semibold text-slate-300 mb-1">Şəkil URL</label>
+                <label className="block text-xs font-semibold text-slate-300 mb-1">
+                  Teqlər (vergüllə ayırın)
+                </label>
                 <input
                   type="text"
-                  value={editingPost.coverImage || ''}
-                  onChange={(e) => setEditingPost({ ...editingPost, coverImage: e.target.value })}
+                  value={
+                    Array.isArray(editingPost.tags)
+                      ? editingPost.tags.join(', ')
+                      : editingPost.tags || ''
+                  }
+                  onChange={(e) => setEditingPost({ ...editingPost, tags: e.target.value })}
+                  placeholder="AI, Next.js, Automation"
                   className="w-full px-3 py-2 rounded-lg bg-[#090b14] border border-slate-700 text-white text-sm"
                 />
               </div>
@@ -748,7 +1236,9 @@ export default function AdminDashboard({
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-slate-300 mb-1">Məzmun (Markdown/Mətn) *</label>
+                <label className="block text-xs font-semibold text-slate-300 mb-1">
+                  Məzmun (Markdown/Mətn) *
+                </label>
                 <textarea
                   rows={6}
                   required
@@ -771,7 +1261,7 @@ export default function AdminDashboard({
                   disabled={loading}
                   className="gold-button px-5 py-2.5 rounded-xl text-xs font-bold"
                 >
-                  Yadda Saxla
+                  {loading ? 'Saxlanılır...' : 'Firebase-də Saxla'}
                 </button>
               </div>
             </form>
@@ -782,7 +1272,7 @@ export default function AdminDashboard({
       {/* PROJECT MODAL */}
       {projectModalOpen && editingProject && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm overflow-y-auto">
-          <div className="relative w-full max-w-2xl bg-[#0c0e18] border border-amber-500/30 rounded-2xl p-6 shadow-2xl my-8">
+          <div className="relative w-full max-w-2xl bg-[#0c0e18] border border-amber-500/30 rounded-2xl p-6 shadow-2xl my-8 max-h-[92vh] overflow-y-auto">
             <h3 className="text-lg font-bold text-white mb-4">
               {editingProject.id ? 'Layihəni Redaktə Et' : 'Yeni Layihə Əlavə Et'}
             </h3>
@@ -812,7 +1302,9 @@ export default function AdminDashboard({
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-slate-300 mb-1">Tagline (Qısa Şüar)</label>
+                <label className="block text-xs font-semibold text-slate-300 mb-1">
+                  Tagline (Qısa Şüar)
+                </label>
                 <input
                   type="text"
                   value={editingProject.tagline || ''}
@@ -832,26 +1324,29 @@ export default function AdminDashboard({
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-slate-300 mb-1">Nailiyyət / Hakaton Statusu</label>
+                  <label className="block text-xs font-semibold text-slate-300 mb-1">
+                    Nailiyyət / Hakaton Statusu
+                  </label>
                   <input
                     type="text"
                     value={editingProject.achievements || ''}
-                    onChange={(e) => setEditingProject({ ...editingProject, achievements: e.target.value })}
+                    onChange={(e) =>
+                      setEditingProject({ ...editingProject, achievements: e.target.value })
+                    }
                     placeholder="Məs: 1-ci Yer Qalibi"
                     className="w-full px-3 py-2 rounded-lg bg-[#090b14] border border-slate-700 text-white text-sm"
                   />
                 </div>
               </div>
 
-              <div>
-                <label className="block text-xs font-semibold text-slate-300 mb-1">Şəkil URL</label>
-                <input
-                  type="text"
-                  value={editingProject.imageUrl || ''}
-                  onChange={(e) => setEditingProject({ ...editingProject, imageUrl: e.target.value })}
-                  className="w-full px-3 py-2 rounded-lg bg-[#090b14] border border-slate-700 text-white text-sm"
-                />
-              </div>
+              <AdminImageField
+                label="Layihə Şəkli (Firebase Storage və ya URL)"
+                value={editingProject.imageUrl || ''}
+                folder="projects"
+                existingImages={images}
+                onChange={(url) => setEditingProject({ ...editingProject, imageUrl: url })}
+                onUploaded={(item) => setImages((prev) => [item, ...prev])}
+              />
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
@@ -875,11 +1370,30 @@ export default function AdminDashboard({
               </div>
 
               <div>
+                <label className="block text-xs font-semibold text-slate-300 mb-1">
+                  Texnologiyalar (vergüllə ayırın)
+                </label>
+                <input
+                  type="text"
+                  value={
+                    Array.isArray(editingProject.techStack)
+                      ? editingProject.techStack.join(', ')
+                      : editingProject.techStack || ''
+                  }
+                  onChange={(e) => setEditingProject({ ...editingProject, techStack: e.target.value })}
+                  placeholder="Next.js, Firebase, TypeScript"
+                  className="w-full px-3 py-2 rounded-lg bg-[#090b14] border border-slate-700 text-white text-sm"
+                />
+              </div>
+
+              <div>
                 <label className="block text-xs font-semibold text-slate-300 mb-1">Təsvir</label>
                 <textarea
                   rows={2}
                   value={editingProject.description || ''}
-                  onChange={(e) => setEditingProject({ ...editingProject, description: e.target.value })}
+                  onChange={(e) =>
+                    setEditingProject({ ...editingProject, description: e.target.value })
+                  }
                   className="w-full px-3 py-2 rounded-lg bg-[#090b14] border border-slate-700 text-white text-sm"
                 />
               </div>
@@ -889,7 +1403,9 @@ export default function AdminDashboard({
                 <textarea
                   rows={4}
                   value={editingProject.fullDetails || ''}
-                  onChange={(e) => setEditingProject({ ...editingProject, fullDetails: e.target.value })}
+                  onChange={(e) =>
+                    setEditingProject({ ...editingProject, fullDetails: e.target.value })
+                  }
                   className="w-full px-3 py-2 rounded-lg bg-[#090b14] border border-slate-700 text-white text-sm font-mono"
                 />
               </div>
@@ -907,7 +1423,7 @@ export default function AdminDashboard({
                   disabled={loading}
                   className="gold-button px-5 py-2.5 rounded-xl text-xs font-bold"
                 >
-                  Yadda Saxla
+                  {loading ? 'Saxlanılır...' : 'Firebase-də Saxla'}
                 </button>
               </div>
             </form>
@@ -927,17 +1443,25 @@ export default function AdminDashboard({
               <div>
                 <label className="block text-xs font-semibold text-slate-300 mb-1">Kanal *</label>
                 <select
-                  value={editingVideo.channelName || 'AzMoney'}
-                  onChange={(e) => setEditingVideo({ ...editingVideo, channelName: e.target.value as 'AzMoney' | 'The Systemic Mind' })}
+                  value={editingVideo.channelName || '@thebaliyev'}
+                  onChange={(e) =>
+                    setEditingVideo({
+                      ...editingVideo,
+                      channelName: e.target.value,
+                    })
+                  }
                   className="w-full px-3 py-2 rounded-lg bg-[#090b14] border border-slate-700 text-white text-sm"
                 >
+                  <option value="@thebaliyev">@thebaliyev (Rəsmi)</option>
                   <option value="AzMoney">AzMoney</option>
                   <option value="The Systemic Mind">The Systemic Mind</option>
                 </select>
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-slate-300 mb-1">YouTube Video ID *</label>
+                <label className="block text-xs font-semibold text-slate-300 mb-1">
+                  YouTube Video ID *
+                </label>
                 <input
                   type="text"
                   required
@@ -949,7 +1473,9 @@ export default function AdminDashboard({
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-slate-300 mb-1">Video Başlığı *</label>
+                <label className="block text-xs font-semibold text-slate-300 mb-1">
+                  Video Başlığı *
+                </label>
                 <input
                   type="text"
                   required
@@ -960,12 +1486,16 @@ export default function AdminDashboard({
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-slate-300 mb-1">Baxış Göstəricisi</label>
+                <label className="block text-xs font-semibold text-slate-300 mb-1">
+                  Baxış Göstəricisi
+                </label>
                 <input
                   type="text"
                   placeholder="Məs: 15.4K baxış"
                   value={editingVideo.viewsDisplay || ''}
-                  onChange={(e) => setEditingVideo({ ...editingVideo, viewsDisplay: e.target.value })}
+                  onChange={(e) =>
+                    setEditingVideo({ ...editingVideo, viewsDisplay: e.target.value })
+                  }
                   className="w-full px-3 py-2 rounded-lg bg-[#090b14] border border-slate-700 text-white text-sm"
                 />
               </div>
@@ -975,7 +1505,9 @@ export default function AdminDashboard({
                 <textarea
                   rows={2}
                   value={editingVideo.description || ''}
-                  onChange={(e) => setEditingVideo({ ...editingVideo, description: e.target.value })}
+                  onChange={(e) =>
+                    setEditingVideo({ ...editingVideo, description: e.target.value })
+                  }
                   className="w-full px-3 py-2 rounded-lg bg-[#090b14] border border-slate-700 text-white text-sm"
                 />
               </div>
@@ -993,7 +1525,7 @@ export default function AdminDashboard({
                   disabled={loading}
                   className="gold-button px-5 py-2.5 rounded-xl text-xs font-bold"
                 >
-                  Yadda Saxla
+                  {loading ? 'Saxlanılır...' : 'Firebase-də Saxla'}
                 </button>
               </div>
             </form>
