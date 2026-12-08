@@ -264,8 +264,20 @@ export function slugifyTag(tag: string): string {
   return slugifyText(tag);
 }
 
+export function toAbsoluteUrl(url?: string | null): string {
+  if (!url) return '';
+  const trimmed = url.trim();
+  if (!trimmed) return '';
+  if (trimmed.startsWith('http://') || trimmed.startsWith('https://')) {
+    return trimmed;
+  }
+  const base = SITE_CONFIG.url.replace(/\/+$/, '');
+  return trimmed.startsWith('/') ? `${base}${trimmed}` : `${base}/${trimmed}`;
+}
+
 export function generateArticleJsonLd(post: Post) {
   const articleUrl = `${SITE_CONFIG.url}/bloq/${post.slug}`;
+  const absoluteCoverImage = toAbsoluteUrl(post.coverImage);
   const wordCount = post.content ? post.content.trim().split(/\s+/).length : 0;
 
   return {
@@ -284,8 +296,8 @@ export function generateArticleJsonLd(post: Post) {
         isAccessibleForFree: true,
         image: {
           '@type': 'ImageObject',
-          url: post.coverImage,
-          contentUrl: post.coverImage,
+          url: absoluteCoverImage,
+          contentUrl: absoluteCoverImage,
           caption: `${post.title} — Atəş Balıyev (Atesh Studio)`,
         },
         datePublished: post.createdAt,
@@ -371,7 +383,7 @@ export function generateBlogCollectionJsonLd(posts: Post[], pageUrl = `${SITE_CO
       url: `${SITE_CONFIG.url}/bloq/${post.slug}`,
       datePublished: post.createdAt,
       dateModified: post.updatedAt || post.createdAt,
-      image: post.coverImage,
+      image: toAbsoluteUrl(post.coverImage),
       keywords: post.tags.join(', '),
       description: post.excerpt,
       author: {
@@ -390,7 +402,7 @@ export function generateProjectJsonLd(project: Project) {
     headline: project.tagline,
     description: project.description,
     applicationCategory: project.category,
-    image: project.imageUrl,
+    image: toAbsoluteUrl(project.imageUrl),
     url: project.liveUrl || `${SITE_CONFIG.url}/projects/${project.id}`,
     author: {
       '@type': 'Person',

@@ -3,7 +3,7 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { Metadata } from 'next';
 import { getAllPosts, getPostBySlug } from '@/lib/db';
-import { generateArticleJsonLd, SITE_CONFIG, slugifyTag } from '@/lib/seo';
+import { generateArticleJsonLd, SITE_CONFIG, slugifyTag, toAbsoluteUrl } from '@/lib/seo';
 import { formatBlogDate } from '@/lib/date';
 import { getPublicPostMetrics } from '@/lib/postMetrics';
 import JsonLd from '@/components/JsonLd';
@@ -39,6 +39,7 @@ export async function generateMetadata({ params }: BlogPostPageProps): Promise<M
   }
 
   const canonicalUrl = `${SITE_CONFIG.url}/bloq/${post.slug}`;
+  const ogImage = toAbsoluteUrl(post.coverImage);
 
   return {
     title: `${post.title} | Atəş Bloq`,
@@ -64,7 +65,7 @@ export async function generateMetadata({ params }: BlogPostPageProps): Promise<M
       description: post.excerpt,
       images: [
         {
-          url: post.coverImage,
+          url: ogImage,
           width: 1200,
           height: 630,
           alt: `${post.title} — Atəş Balıyev`,
@@ -83,7 +84,7 @@ export async function generateMetadata({ params }: BlogPostPageProps): Promise<M
       card: 'summary_large_image',
       title: post.title,
       description: post.excerpt,
-      images: [post.coverImage],
+      images: [ogImage],
       creator: '@Baliyews',
     },
   };

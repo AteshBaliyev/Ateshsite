@@ -173,7 +173,7 @@ export default function AdminDashboard({
         );
       } else {
         showNotice(
-          `Şəkillərin Firebase Storage köçürülməsi tamamlandı! Köçürülən: ${data.migratedCount}, Ötürülən: ${data.skippedCount}`
+          `Şəkillərin Firebase Firestore köçürülməsi tamamlandı! Köçürülən: ${data.migratedCount}, Ötürülən: ${data.skippedCount}`
         );
       }
     } catch (err) {
@@ -203,7 +203,7 @@ export default function AdminDashboard({
       if (!res.ok) throw new Error(data.error || 'Şəkil yüklənmədi');
 
       setImages((prev) => [data.image, ...prev]);
-      showNotice('Şəkil Firebase Storage-ə uğurla yükləndi!');
+      showNotice('Şəkil Cloud Firestore-a uğurla yükləndi!');
     } catch (err) {
       alert(err instanceof Error ? err.message : 'Şəkil yüklənərkən xəta baş verdi');
     } finally {
@@ -215,7 +215,7 @@ export default function AdminDashboard({
   };
 
   const handleDeleteImage = async (fullPath: string) => {
-    if (!confirm('Bu şəkli Firebase Storage-dən silmək istədiyinizdən əminsiniz?')) return;
+    if (!confirm('Bu şəkli Cloud Firestore-dan silmək istədiyinizdən əminsiniz?')) return;
     setLoading(true);
     try {
       const res = await fetch(`/api/admin/upload?path=${encodeURIComponent(fullPath)}`, {
@@ -225,7 +225,7 @@ export default function AdminDashboard({
       if (!res.ok) throw new Error(data.error);
 
       setImages((prev) => prev.filter((img) => img.fullPath !== fullPath));
-      showNotice('Şəkil Firebase Storage-dən silindi!');
+      showNotice('Şəkil Cloud Firestore-dan silindi!');
     } catch (err) {
       alert(err instanceof Error ? err.message : 'Silinmə zamanı xəta baş verdi');
     } finally {
@@ -235,9 +235,13 @@ export default function AdminDashboard({
 
   const handleCopyUrl = async (item: UploadedImageItem) => {
     try {
-      await navigator.clipboard.writeText(item.url);
+      const absoluteOrRelative =
+        item.url.startsWith('/') && typeof window !== 'undefined'
+          ? `${window.location.origin}${item.url}`
+          : item.url;
+      await navigator.clipboard.writeText(absoluteOrRelative);
       setCopiedPath(item.fullPath);
-      showNotice('Firebase şəkil linki panoya kopyalandı!');
+      showNotice('Firestore şəkil linki panoya kopyalandı!');
       setTimeout(() => setCopiedPath(null), 2500);
     } catch {
       alert('Link kopyalana bilmədi');
@@ -460,7 +464,7 @@ export default function AdminDashboard({
                   <Shield className="w-3.5 h-3.5 text-amber-400" />
                 </h1>
                 <p className="text-[11px] text-amber-400/80">
-                  Firebase Cloud Firestore & Storage İdarəetmə Mərkəzi
+                  Firebase Cloud Firestore (Yazılar & Şəkillər) İdarəetmə Mərkəzi
                 </p>
               </div>
             </div>
@@ -521,7 +525,7 @@ export default function AdminDashboard({
                       : 'bg-amber-500/15 text-amber-300 border-amber-500/30'
                   }`}
                 >
-                  Storage: {storageHealth.storageConnected ? 'Bağlıdır' : 'Gözləyir'}
+                  Şəkil Yaddaşı: {storageHealth.storageConnected ? 'Firestore Bağlıdır' : 'Gözləyir'}
                 </span>
                 <span
                   className={`text-[11px] font-bold px-2.5 py-0.5 rounded-full border ${
@@ -542,12 +546,12 @@ export default function AdminDashboard({
                   <div className="space-y-1">
                     {!firebaseHealth.adminSdkActive && (
                       <p>
-                        <strong>Təhlükəsizlik (Admin SDK):</strong> Firestore və Storage Rules tam bağlandıqda
-                        saytın serverdən işləməsi üçün{' '}
+                        <strong>Təhlükəsizlik (Admin SDK):</strong> Cloud Firestore Rules bağlı olduğu üçün saytın
+                        yazıları və şəkilləri oxuyub-yazması üçün{' '}
                         <code className="text-amber-200 bg-black/40 px-1 py-0.5 rounded">
                           FIREBASE_SERVICE_ACCOUNT_KEY
                         </code>{' '}
-                        açarını əlavə edin.{' '}
+                        açarını əlavə edin (Firebase Storage açmağa ehtiyac yoxdur).{' '}
                         <a
                           href={`https://console.firebase.google.com/project/${firebaseHealth.projectId}/settings/serviceaccounts/adminsdk`}
                           target="_blank"
@@ -571,17 +575,9 @@ export default function AdminDashboard({
                         </a>
                       </p>
                     )}
-                    {!storageHealth.storageConnected && (
+                    {!storageHealth.storageConnected && firebaseHealth.firestoreConnected && (
                       <p>
-                        <strong>Storage:</strong> {storageHealth.storageError}{' '}
-                        <a
-                          href={`https://console.firebase.google.com/project/${firebaseHealth.projectId}/storage`}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="underline text-amber-300 font-semibold"
-                        >
-                          Console-da Aç ↗
-                        </a>
+                        <strong>Şəkil Kolleksiyası:</strong> {storageHealth.storageError}
                       </p>
                     )}
                   </div>
@@ -597,7 +593,7 @@ export default function AdminDashboard({
                 className="flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold bg-amber-500/15 text-amber-300 border border-amber-500/30 hover:bg-amber-500/25 transition disabled:opacity-50"
               >
                 <Database className="w-3.5 h-3.5" />
-                <span>Yazıları Firebase-ə Köçür</span>
+                <span>Yazıları Firestore-a Köçür</span>
               </button>
 
               <button
@@ -607,7 +603,7 @@ export default function AdminDashboard({
                 className="flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold bg-sky-500/15 text-sky-300 border border-sky-500/30 hover:bg-sky-500/25 transition disabled:opacity-50"
               >
                 <ImageIcon className="w-3.5 h-3.5" />
-                <span>Şəkilləri Storage-ə Köçür</span>
+                <span>Şəkilləri Firestore-a Köçür</span>
               </button>
 
               <button
@@ -643,7 +639,7 @@ export default function AdminDashboard({
 
           <div className="card-luxury p-4">
             <div className="flex items-center justify-between text-slate-400 text-xs mb-1">
-              <span>Firebase Şəkillər</span>
+              <span>Firestore Şəkillər</span>
               <ImageIcon className="w-4 h-4 text-sky-400" />
             </div>
             <div className="text-2xl font-bold text-white">{images.length}</div>
@@ -701,7 +697,7 @@ export default function AdminDashboard({
             }`}
           >
             <ImageIcon className="w-4 h-4" />
-            <span>Şəkillər / Storage ({images.length})</span>
+            <span>Şəkillər / Firestore ({images.length})</span>
           </button>
 
           <button
@@ -977,17 +973,17 @@ export default function AdminDashboard({
           </div>
         )}
 
-        {/* TAB 3: FIREBASE MEDIA STORAGE */}
+        {/* TAB 3: FIRESTORE MEDIA STORAGE */}
         {activeTab === 'media' && (
           <div className="space-y-6">
             <div className="card-luxury p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
               <div>
                 <h2 className="text-lg font-bold text-white flex items-center gap-2">
                   <ImageIcon className="w-5 h-5 text-amber-400" />
-                  <span>Firebase Storage — Şəkil Qalereyası</span>
+                  <span>Cloud Firestore — Şəkil Qalereyası</span>
                 </h2>
                 <p className="text-xs text-slate-400 mt-1">
-                  Yüklənən bütün şəkillər birbaşa <code>{storageHealth.bucket}</code> bulud yaddaşında saxlanılır (maks. 4 MB).
+                  Yüklənən bütün şəkillər birbaşa <code>{storageHealth.bucket}</code> kolleksiyasında saxlanılır (maks. 4 MB, Storage tələb etmir).
                 </p>
               </div>
 
@@ -1029,9 +1025,9 @@ export default function AdminDashboard({
             {images.length === 0 ? (
               <div className="card-luxury p-10 text-center space-y-2 text-slate-400 text-sm">
                 <ImageIcon className="w-10 h-10 text-slate-600 mx-auto" />
-                <p>Firebase Storage-də hələ şəkil yoxdur.</p>
+                <p>Cloud Firestore-da hələ şəkil yoxdur.</p>
                 <p className="text-xs text-slate-500">
-                  Yuxarıdakı &quot;Yeni Şəkil Yüklə&quot; və ya &quot;Şəkilləri Storage-ə Köçür&quot; düyməsindən istifadə edin.
+                  Yuxarıdakı &quot;Yeni Şəkil Yüklə&quot; və ya &quot;Şəkilləri Firestore-a Köçür&quot; düyməsindən istifadə edin.
                 </p>
               </div>
             ) : (
@@ -1072,7 +1068,7 @@ export default function AdminDashboard({
                           type="button"
                           onClick={() => handleDeleteImage(img.fullPath)}
                           className="p-1.5 rounded-lg bg-red-950/40 text-red-400 border border-red-500/30 hover:bg-red-900/50 transition"
-                          title="Storage-dən sil"
+                          title="Firestore-dan sil"
                         >
                           <Trash2 className="w-3.5 h-3.5" />
                         </button>

@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { getAllPosts } from '@/lib/db';
-import { SITE_CONFIG } from '@/lib/seo';
+import { SITE_CONFIG, toAbsoluteUrl } from '@/lib/seo';
 
 export const dynamic = 'force-dynamic';
 
@@ -25,8 +25,9 @@ export async function GET() {
         .filter(Boolean)
         .map((c) => `<category>${escapeXml(c)}</category>`)
         .join('');
-      const mediaXml = post.coverImage
-        ? `<media:content url="${escapeXml(post.coverImage)}" medium="image" />`
+      const mediaUrl = post.coverImage ? toAbsoluteUrl(post.coverImage) : '';
+      const mediaXml = mediaUrl
+        ? `<media:content url="${escapeXml(mediaUrl)}" medium="image" />`
         : '';
 
       return `

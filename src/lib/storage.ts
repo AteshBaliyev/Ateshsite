@@ -1,16 +1,15 @@
 import crypto from 'crypto';
 import {
-  deleteObject,
-  getDownloadURL,
-  getMetadata,
-  listAll,
-  ref,
-  uploadBytes,
-} from 'firebase/storage';
-import { getDownloadURL as getAdminDownloadURL } from 'firebase-admin/storage';
-import { getFirebaseStorage, firebaseConfig } from '@/lib/firebase';
-import { getAdminStorageBucket } from '@/lib/firebase-admin';
-import { getAllPosts, getAllProjects, savePost, saveProject } from '@/lib/db';
+  dbDeleteDoc,
+  dbReadCollectionDocs,
+  dbReadDoc,
+  dbWriteDoc,
+  formatFirestoreError,
+  getAllPosts,
+  getAllProjects,
+  savePost,
+  saveProject,
+} from '@/lib/db';
 import type { StorageFolder, StorageHealthStatus, UploadedImageItem } from '@/types';
 
 export type { StorageFolder, StorageHealthStatus, UploadedImageItem };
@@ -25,37 +24,21 @@ export const ALLOWED_IMAGE_MIME_TYPES = [
 
 export const MAX_IMAGE_SIZE_BYTES = 4 * 1024 * 1024; // 4 MB
 
-const FOLDER_LIST: StorageFolder[] = ['posts', 'projects', 'gallery'];
+const MEDIA_COLLECTION = 'images';
+const MEDIA_CHUNKS_COLLECTION = 'image_chunks';
+// Keep each base64 chunk <= 450 KB (~450 KB UTF-8), comfortably under Firestore's 1 MiB document cap.
+const CHUNK_CHAR_SIZE = 450_000;
+const SAFE_MEDIA_ID_PATTERN = /^[a-zA-Z0-9_-]{3,120}$/;
 
-type AdminBucketFile = Parameters<typeof getAdminDownloadURL>[0];
-
-async function resolveAdminFileUrl(file: AdminBucketFile): Promise<string> {
-  try {
-    return await getAdminDownloadURL(file);
-  } catch {
-    const [signedUrl] = await file.getSignedUrl({
-      action: 'read',
-      expires: Date.now() + 7 * 24 * 60 * 60 * 1000,
-    });
-    return signedUrl;
-  }
+interface FirestoreImageRecord extends UploadedImageItem {
+  id: string;
+  chunkCount: number;
 }
 
-function formatStorageError(err: unknown): string {
-  if (err && typeof err === 'object') {
-    const code = (err as { code?: string | number }).code;
-    const message = (err as { message?: string }).message;
-    if (code === 'storage/unauthorized' || code === 401 || code === 403) {
-      return 'Firebase Storage yazma/oxuma icazəsi yoxdur (Firebase Console -> Storage -> Rules və ya Admin SDK yoxlayın).';
-    }
-    if (code === 'storage/unknown' || code === 'storage/bucket-not-found' || code === 404) {
-      return 'Firebase Storage bucket tapılmadı və ya aktiv edilməyib.';
-    }
-    if (code !== undefined || message) {
-      return `${code !== undefined ? `[${code}] ` : ''}${message || 'Storage xətası'}`;
-    }
-  }
-  return 'Firebase Storage bağlantısı mümkün olmadı.';
+interface FirestoreImageChunkRecord {
+  imageId: string;
+  index: number;
+  data: string;
 }
 
 export function normalizeFolder(input?: string | null): StorageFolder {
@@ -95,7 +78,15 @@ function sanitizeFileName(fileName: string, mimeType: string): string {
   }
 
   const hasValidExt = /\.(jpe?g|png|webp|gif|avif)$/i.test(baseName);
-  return hasValidExt ? baseName : `${baseName}${expectedExt}`;
+  return hasValidExt ? baseName.slice(0, 80) : `${baseName.slice(0, 72)}${expectedExt}`;
+}
+
+function extractMediaId(fullPathOrId: string): string | null {
+  const trimmed = fullPathOrId.trim();
+  if (!trimmed || trimmed.includes('..')) return null;
+
+  const lastSegment = trimmed.includes('/') ? trimmed.split('/').pop() || '' : trimmed;
+  return SAFE_MEDIA_ID_PATTERN.test(lastSegment) ? lastSegment : null;
 }
 
 /**
@@ -114,7 +105,6 @@ export function verifyImageSignature(bytes: Uint8Array, mimeType: string): boole
     return bytes[0] === 0x47 && bytes[1] === 0x49 && bytes[2] === 0x46 && bytes[3] === 0x38;
   }
   if (mimeType === 'image/webp') {
-    // RIFF....WEBP
     return (
       bytes[0] === 0x52 &&
       bytes[1] === 0x49 &&
@@ -127,13 +117,24 @@ export function verifyImageSignature(bytes: Uint8Array, mimeType: string): boole
     );
   }
   if (mimeType === 'image/avif') {
-    // ISO BMFF 'ftyp' box at bytes 4..7
     return bytes[4] === 0x66 && bytes[5] === 0x74 && bytes[6] === 0x79 && bytes[7] === 0x70;
   }
 
   return false;
 }
 
+function splitBase64Chunks(base64: string): string[] {
+  const chunks: string[] = [];
+  for (let offset = 0; offset < base64.length; offset += CHUNK_CHAR_SIZE) {
+    chunks.push(base64.slice(offset, offset + CHUNK_CHAR_SIZE));
+  }
+  return chunks;
+}
+
+/**
+ * Uploads a validated image into Cloud Firestore (chunked under 1 MiB per document),
+ * requiring zero Firebase Storage bucket or Blaze billing upgrade.
+ */
 export async function uploadImageToFirebase(
   bytes: Uint8Array,
   originalName: string,
@@ -154,144 +155,83 @@ export async function uploadImageToFirebase(
 
   const safeFolder = normalizeFolder(folder);
   const safeName = sanitizeFileName(originalName, contentType);
-  const objectName = `${Date.now()}-${safeName}`;
-  const fullPath = `uploads/${safeFolder}/${objectName}`;
+  const id = `img_${Date.now()}_${crypto.randomBytes(4).toString('hex')}`;
+  const fullPath = `uploads/${safeFolder}/${id}`;
+  const url = `/api/media/${id}`;
+  const base64 = Buffer.from(bytes).toString('base64');
+  const chunks = splitBase64Chunks(base64);
 
   try {
-    const adminBucket = getAdminStorageBucket();
-    if (adminBucket) {
-      const token = crypto.randomUUID();
-      const file = adminBucket.file(fullPath);
-      await file.save(Buffer.from(bytes), {
-        resumable: false,
-        metadata: {
-          contentType,
-          metadata: {
-            firebaseStorageDownloadTokens: token,
-            folder: safeFolder,
-            originalName: originalName.slice(0, 120),
-          },
-        },
-      });
-      const url = await resolveAdminFileUrl(file);
-      return {
-        name: objectName,
-        fullPath,
-        url,
-        size: bytes.byteLength,
-        contentType,
-        folder: safeFolder,
-        timeCreated: new Date().toISOString(),
-      };
-    }
+    // Write chunks first so the image metadata becomes visible atomically once chunks succeed.
+    await Promise.all(
+      chunks.map((data, index) =>
+        dbWriteDoc(MEDIA_CHUNKS_COLLECTION, `${id}_chunk_${index}`, {
+          imageId: id,
+          index,
+          data,
+        } satisfies FirestoreImageChunkRecord)
+      )
+    );
 
-    const storage = getFirebaseStorage();
-    const storageRef = ref(storage, fullPath);
-
-    await uploadBytes(storageRef, bytes, {
-      contentType,
-      customMetadata: {
-        folder: safeFolder,
-        originalName: originalName.slice(0, 120),
-      },
-    });
-
-    const url = await getDownloadURL(storageRef);
-
-    return {
-      name: objectName,
+    const record: FirestoreImageRecord = {
+      id,
+      name: safeName,
       fullPath,
       url,
       size: bytes.byteLength,
       contentType,
       folder: safeFolder,
+      chunkCount: chunks.length,
       timeCreated: new Date().toISOString(),
     };
+
+    await dbWriteDoc(MEDIA_COLLECTION, id, record as unknown as Record<string, unknown>);
+
+    return {
+      name: record.name,
+      fullPath: record.fullPath,
+      url: record.url,
+      size: record.size,
+      contentType: record.contentType,
+      folder: record.folder,
+      timeCreated: record.timeCreated,
+    };
   } catch (error) {
-    throw new Error(formatStorageError(error));
+    await Promise.allSettled(
+      chunks.map((_, index) => dbDeleteDoc(MEDIA_CHUNKS_COLLECTION, `${id}_chunk_${index}`))
+    );
+    throw new Error(formatFirestoreError(error));
   }
 }
 
+/**
+ * Lists uploaded image metadata stored in Cloud Firestore.
+ */
 export async function listImagesFromFirebase(
   folderFilter?: StorageFolder
 ): Promise<{ images: UploadedImageItem[]; health: StorageHealthStatus }> {
-  const targetFolders = folderFilter ? [normalizeFolder(folderFilter)] : FOLDER_LIST;
+  const targetFolder = folderFilter ? normalizeFolder(folderFilter) : undefined;
 
   try {
-    const adminBucket = getAdminStorageBucket();
-    if (adminBucket) {
-      const folderResults = await Promise.all(
-        targetFolders.map(async (folder) => {
-          const [files] = await adminBucket.getFiles({ prefix: `uploads/${folder}/` });
-          const imageFiles = files.filter((file) => !file.name.endsWith('/'));
-          return Promise.all(
-            imageFiles.map(async (file) => {
-              const [[meta], url] = await Promise.all([
-                file.getMetadata(),
-                resolveAdminFileUrl(file),
-              ]);
-              const baseName = file.name.split('/').pop() || file.name;
-              return {
-                name: baseName,
-                fullPath: file.name,
-                url,
-                size: Number(meta.size || 0),
-                contentType: meta.contentType || 'image/jpeg',
-                folder,
-                timeCreated: meta.timeCreated || new Date().toISOString(),
-              } satisfies UploadedImageItem;
-            })
-          );
-        })
-      );
+    const docs = await dbReadCollectionDocs<FirestoreImageRecord>(MEDIA_COLLECTION);
+    const filtered = targetFolder ? docs.filter((doc) => doc.folder === targetFolder) : docs;
 
-      const images = folderResults
-        .flat()
-        .sort((a, b) => new Date(b.timeCreated).getTime() - new Date(a.timeCreated).getTime());
-
-      return {
-        images,
-        health: {
-          bucket: firebaseConfig.storageBucket,
-          storageConnected: true,
-        },
-      };
-    }
-
-    const storage = getFirebaseStorage();
-    const folderResults = await Promise.all(
-      targetFolders.map(async (folder) => {
-        const folderRef = ref(storage, `uploads/${folder}`);
-        const res = await listAll(folderRef);
-        const items = await Promise.all(
-          res.items.map(async (itemRef) => {
-            const [url, meta] = await Promise.all([
-              getDownloadURL(itemRef),
-              getMetadata(itemRef),
-            ]);
-            return {
-              name: itemRef.name,
-              fullPath: itemRef.fullPath,
-              url,
-              size: meta.size || 0,
-              contentType: meta.contentType || 'image/jpeg',
-              folder,
-              timeCreated: meta.timeCreated || new Date().toISOString(),
-            } satisfies UploadedImageItem;
-          })
-        );
-        return items;
-      })
-    );
-
-    const images = folderResults
-      .flat()
-      .sort((a, b) => new Date(b.timeCreated).getTime() - new Date(a.timeCreated).getTime());
+    const images: UploadedImageItem[] = filtered
+      .sort((a, b) => new Date(b.timeCreated).getTime() - new Date(a.timeCreated).getTime())
+      .map((doc) => ({
+        name: doc.name,
+        fullPath: doc.fullPath || `uploads/${normalizeFolder(doc.folder)}/${doc.id}`,
+        url: doc.url || `/api/media/${doc.id}`,
+        size: Number(doc.size || 0),
+        contentType: doc.contentType || 'image/jpeg',
+        folder: normalizeFolder(doc.folder),
+        timeCreated: doc.timeCreated || new Date().toISOString(),
+      }));
 
     return {
       images,
       health: {
-        bucket: firebaseConfig.storageBucket,
+        bucket: 'Cloud Firestore (images)',
         storageConnected: true,
       },
     };
@@ -299,37 +239,82 @@ export async function listImagesFromFirebase(
     return {
       images: [],
       health: {
-        bucket: firebaseConfig.storageBucket,
+        bucket: 'Cloud Firestore (images)',
         storageConnected: false,
-        storageError: formatStorageError(error),
+        storageError: formatFirestoreError(error),
       },
     };
   }
 }
 
+/**
+ * Retrieves an image binary from Cloud Firestore chunks for public /api/media/[id] delivery.
+ */
+export async function getFirestoreMediaById(id: string): Promise<{
+  buffer: Buffer;
+  contentType: string;
+  name: string;
+  size: number;
+  timeCreated: string;
+} | null> {
+  if (!SAFE_MEDIA_ID_PATTERN.test(id)) {
+    return null;
+  }
+
+  const meta = await dbReadDoc<FirestoreImageRecord>(MEDIA_COLLECTION, id);
+  if (!meta || !meta.chunkCount || meta.chunkCount < 1) {
+    return null;
+  }
+
+  const indices = Array.from({ length: meta.chunkCount }, (_, i) => i);
+  const chunks = await Promise.all(
+    indices.map((idx) =>
+      dbReadDoc<FirestoreImageChunkRecord>(MEDIA_CHUNKS_COLLECTION, `${id}_chunk_${idx}`)
+    )
+  );
+
+  if (chunks.some((c) => !c || typeof c.data !== 'string')) {
+    return null;
+  }
+
+  const base64 = chunks.map((c) => c!.data).join('');
+  return {
+    buffer: Buffer.from(base64, 'base64'),
+    contentType: meta.contentType || 'image/jpeg',
+    name: meta.name || `${id}.jpg`,
+    size: Number(meta.size || 0),
+    timeCreated: meta.timeCreated || new Date().toISOString(),
+  };
+}
+
+/**
+ * Deletes an image metadata record and all its Firestore chunks.
+ */
 export async function deleteImageFromFirebase(fullPath: string): Promise<boolean> {
-  const safePathPattern = /^uploads\/(posts|projects|gallery)\/[a-zA-Z0-9._-]+$/;
-  if (!safePathPattern.test(fullPath) || fullPath.includes('..')) {
-    throw new Error('Yanlış və ya icazəsiz fayl yolu.');
+  const id = extractMediaId(fullPath);
+  if (!id) {
+    throw new Error('Yanlış və ya icazəsiz şəkil identifikatoru.');
   }
 
   try {
-    const adminBucket = getAdminStorageBucket();
-    if (adminBucket) {
-      await adminBucket.file(fullPath).delete({ ignoreNotFound: true });
-      return true;
-    }
+    const existing = await dbReadDoc<FirestoreImageRecord>(MEDIA_COLLECTION, id);
+    const chunkCount = Math.max(1, Number(existing?.chunkCount || 0));
 
-    const storage = getFirebaseStorage();
-    await deleteObject(ref(storage, fullPath));
+    await dbDeleteDoc(MEDIA_COLLECTION, id);
+    await Promise.allSettled(
+      Array.from({ length: chunkCount }, (_, index) =>
+        dbDeleteDoc(MEDIA_CHUNKS_COLLECTION, `${id}_chunk_${index}`)
+      )
+    );
+
     return true;
   } catch (error) {
-    throw new Error(formatStorageError(error));
+    throw new Error(formatFirestoreError(error));
   }
 }
 
 /**
- * Safely migrates existing Unsplash cover images on posts and projects to Firebase Storage.
+ * Safely migrates external Unsplash cover images on posts and projects directly into Cloud Firestore.
  */
 export async function migrateSeedImagesToFirebase(): Promise<{
   migratedCount: number;
@@ -341,6 +326,11 @@ export async function migrateSeedImagesToFirebase(): Promise<{
   let migratedCount = 0;
   let skippedCount = 0;
   const errors: string[] = [];
+
+  const isAlreadyStored = (url: string): boolean =>
+    url.startsWith('/api/media/') ||
+    url.includes('/api/media/') ||
+    url.includes('firebasestorage.googleapis.com');
 
   const canFetchSafeExternal = (url: string): boolean => {
     try {
@@ -375,11 +365,7 @@ export async function migrateSeedImagesToFirebase(): Promise<{
   };
 
   for (const post of posts) {
-    if (post.coverImage.includes('firebasestorage.googleapis.com')) {
-      skippedCount++;
-      continue;
-    }
-    if (!canFetchSafeExternal(post.coverImage)) {
+    if (isAlreadyStored(post.coverImage) || !canFetchSafeExternal(post.coverImage)) {
       skippedCount++;
       continue;
     }
@@ -395,11 +381,7 @@ export async function migrateSeedImagesToFirebase(): Promise<{
   }
 
   for (const project of projects) {
-    if (project.imageUrl.includes('firebasestorage.googleapis.com')) {
-      skippedCount++;
-      continue;
-    }
-    if (!canFetchSafeExternal(project.imageUrl)) {
+    if (isAlreadyStored(project.imageUrl) || !canFetchSafeExternal(project.imageUrl)) {
       skippedCount++;
       continue;
     }

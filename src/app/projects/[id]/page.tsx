@@ -3,7 +3,7 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { Metadata } from 'next';
 import { getProjectById } from '@/lib/db';
-import { generateProjectJsonLd, SITE_CONFIG } from '@/lib/seo';
+import { generateProjectJsonLd, SITE_CONFIG, toAbsoluteUrl } from '@/lib/seo';
 import JsonLd from '@/components/JsonLd';
 import {
   ArrowLeft,
@@ -34,20 +34,22 @@ export async function generateMetadata({ params }: ProjectPageProps): Promise<Me
     };
   }
 
+  const ogImage = toAbsoluteUrl(project.imageUrl);
+
   return {
     title: `${project.title} | Atəş Balıyev`,
     description: project.description,
     openGraph: {
       title: `${project.title} | ${project.tagline}`,
       description: project.description,
-      images: [{ url: project.imageUrl }],
+      images: [{ url: ogImage }],
       url: `${SITE_CONFIG.url}/projects/${project.id}`,
     },
     twitter: {
       card: 'summary_large_image',
       title: project.title,
       description: project.description,
-      images: [project.imageUrl],
+      images: [ogImage],
     },
   };
 }

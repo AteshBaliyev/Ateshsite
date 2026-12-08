@@ -82,7 +82,7 @@ function mirrorLocalDb(updater: (data: DatabaseData) => DatabaseData): void {
   }
 }
 
-function formatFirestoreError(err: unknown): string {
+export function formatFirestoreError(err: unknown): string {
   if (err && typeof err === 'object') {
     const code = (err as { code?: string | number }).code;
     const message = (err as { message?: string }).message;
@@ -92,7 +92,7 @@ function formatFirestoreError(err: unknown): string {
       code === 7 ||
       (typeof message === 'string' && message.includes('PERMISSION_DENIED'))
     ) {
-      return 'Firebase Firestore icazəsi (Rules) bağlıdır və ya Admin SDK Service Account əlavə edilməyib.';
+      return 'Cloud Firestore icazəsi bağlıdır: Vercel / .env daxilinə FIREBASE_SERVICE_ACCOUNT_KEY əlavə edib redeploy edin.';
     }
     if (code !== undefined || message) {
       return `${code !== undefined ? `[${code}] ` : ''}${message || 'Firestore xətası'}`;
@@ -101,7 +101,7 @@ function formatFirestoreError(err: unknown): string {
   return 'Firebase Firestore bağlantısı mümkün olmadı.';
 }
 
-async function dbReadCollectionDocs<T extends { id: string }>(
+export async function dbReadCollectionDocs<T extends { id: string }>(
   collectionName: string
 ): Promise<T[]> {
   const adminDb = getAdminFirestore();
@@ -115,7 +115,7 @@ async function dbReadCollectionDocs<T extends { id: string }>(
   return snap.docs.map((d) => ({ ...d.data(), id: d.id } as T));
 }
 
-async function dbReadDoc<T = Record<string, unknown>>(
+export async function dbReadDoc<T = Record<string, unknown>>(
   collectionName: string,
   docId: string
 ): Promise<T | null> {
@@ -130,7 +130,7 @@ async function dbReadDoc<T = Record<string, unknown>>(
   return snap.exists() ? ({ ...snap.data(), id: snap.id } as T) : null;
 }
 
-async function dbWriteDoc(
+export async function dbWriteDoc(
   collectionName: string,
   docId: string,
   data: Record<string, unknown>
@@ -146,7 +146,7 @@ async function dbWriteDoc(
   await setDoc(doc(db, collectionName, docId), cleanData);
 }
 
-async function dbDeleteDoc(collectionName: string, docId: string): Promise<void> {
+export async function dbDeleteDoc(collectionName: string, docId: string): Promise<void> {
   const adminDb = getAdminFirestore();
   if (adminDb) {
     await adminDb.collection(collectionName).doc(docId).delete();

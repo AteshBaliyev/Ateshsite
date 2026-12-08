@@ -83,7 +83,7 @@ export default function AdminImageField({
             ) : (
               <Upload className="w-3.5 h-3.5" />
             )}
-            <span>{uploading ? 'Firebase-ə yüklənir...' : 'Firebase Storage-ə Yüklə'}</span>
+            <span>{uploading ? 'Firestore-a yüklənir...' : 'Firestore-a Şəkil Yüklə'}</span>
           </button>
 
           {existingImages.length > 0 && (
@@ -112,7 +112,7 @@ export default function AdminImageField({
           type="text"
           value={value}
           onChange={(e) => onChange(e.target.value)}
-          placeholder="https://firebasestorage.googleapis.com/..."
+          placeholder="/api/media/... və ya https://..."
           className="flex-1 px-3 py-2 rounded-lg bg-[#090b14] border border-slate-700 text-white text-xs sm:text-sm font-mono"
         />
       </div>
@@ -126,7 +126,7 @@ export default function AdminImageField({
       {showPicker && existingImages.length > 0 && (
         <div className="p-3 rounded-xl bg-[#070910] border border-slate-800 max-h-44 overflow-y-auto">
           <div className="text-[11px] text-slate-400 mb-2">
-            Firebase Storage-də saxlanılan şəkillər:
+            Cloud Firestore-da saxlanılan şəkillər:
           </div>
           <div className="grid grid-cols-4 sm:grid-cols-6 gap-2">
             {existingImages.map((img) => {
