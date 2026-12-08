@@ -5,6 +5,7 @@ import { Metadata } from 'next';
 import { getProjectById } from '@/lib/db';
 import { generateProjectJsonLd, SITE_CONFIG, toAbsoluteUrl } from '@/lib/seo';
 import JsonLd from '@/components/JsonLd';
+import RichContent from '@/components/RichContent';
 import {
   ArrowLeft,
   ExternalLink,
@@ -182,10 +183,8 @@ export default async function ProjectPage({ params }: ProjectPageProps) {
                 Layihə Haqqında Detallı Məlumat
               </h2>
 
-              <div className="prose prose-invert max-w-none text-slate-300 leading-relaxed space-y-4 text-base">
-                <p className="whitespace-pre-line leading-relaxed">
-                  {project.fullDetails}
-                </p>
+              <div className="max-w-none text-slate-300 leading-relaxed text-base">
+                <RichContent content={project.fullDetails} />
               </div>
 
               {project.achievements && (

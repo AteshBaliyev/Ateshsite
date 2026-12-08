@@ -43,6 +43,7 @@ import {
 } from 'lucide-react';
 import { YouTubeIcon } from '@/components/Icons';
 import AdminImageField from '@/components/AdminImageField';
+import RichContent from '@/components/RichContent';
 import { slugifyText } from '@/lib/seo';
 import { bakuDatetimeLocalToIso, formatBlogDate, toBakuDatetimeLocal } from '@/lib/date';
 
@@ -95,6 +96,32 @@ export default function AdminDashboard({
     (Partial<Omit<Post, 'tags'>> & { tags?: string[] | string; dateLocal?: string }) | null
   >(null);
   const [slugManuallyEdited, setSlugManuallyEdited] = useState(false);
+  const [postPreviewMode, setPostPreviewMode] = useState(false);
+  const postContentRef = useRef<HTMLTextAreaElement>(null);
+
+  const applyPostFormat = (prefix: string, suffix = '', placeholder = 'mətn') => {
+    const textarea = postContentRef.current;
+    const current = editingPost?.content || '';
+    if (!textarea) {
+      setEditingPost((prev) =>
+        prev ? { ...prev, content: `${current}${prefix}${placeholder}${suffix}` } : prev
+      );
+      return;
+    }
+
+    const start = textarea.selectionStart ?? current.length;
+    const end = textarea.selectionEnd ?? current.length;
+    const selected = current.slice(start, end) || placeholder;
+    const next = `${current.slice(0, start)}${prefix}${selected}${suffix}${current.slice(end)}`;
+    setEditingPost((prev) => (prev ? { ...prev, content: next } : prev));
+
+    requestAnimationFrame(() => {
+      textarea.focus();
+      const cursorStart = start + prefix.length;
+      const cursorEnd = cursorStart + selected.length;
+      textarea.setSelectionRange(cursorStart, cursorEnd);
+    });
+  };
 
   const [projectModalOpen, setProjectModalOpen] = useState(false);
   const [editingProject, setEditingProject] = useState<
@@ -1360,7 +1387,7 @@ export default function AdminDashboard({
               </div>
 
               <AdminImageField
-                label="Qapaq Şəkli (Firebase Storage və ya URL)"
+                label="Qapaq Şəkli (Cloud Firestore və ya URL)"
                 value={editingPost.coverImage || ''}
                 folder="posts"
                 existingImages={images}
@@ -1396,22 +1423,111 @@ export default function AdminDashboard({
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-slate-300 mb-1">
-                  Məzmun (Markdown/Mətn) *
-                </label>
-                <textarea
-                  rows={6}
-                  required
-                  value={editingPost.content || ''}
-                  onChange={(e) => setEditingPost({ ...editingPost, content: e.target.value })}
-                  className="w-full px-3 py-2 rounded-lg bg-[#090b14] border border-slate-700 text-white text-sm font-mono"
-                />
+                <div className="flex flex-wrap items-center justify-between gap-2 mb-1.5">
+                  <label className="block text-xs font-semibold text-slate-300">
+                    Məzmun (WhatsApp * / Markdown **) *
+                  </label>
+                  <div className="flex items-center gap-1 rounded-lg bg-[#090b14] border border-slate-800 p-0.5 text-[11px]">
+                    <button
+                      type="button"
+                      onClick={() => setPostPreviewMode(false)}
+                      className={`px-2.5 py-1 rounded-md font-semibold transition ${
+                        !postPreviewMode
+                          ? 'bg-amber-500 text-black'
+                          : 'text-slate-400 hover:text-white'
+                      }`}
+                    >
+                      Yazı
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setPostPreviewMode(true)}
+                      className={`px-2.5 py-1 rounded-md font-semibold transition ${
+                        postPreviewMode
+                          ? 'bg-amber-500 text-black'
+                          : 'text-slate-400 hover:text-white'
+                      }`}
+                    >
+                      Önizləmə
+                    </button>
+                  </div>
+                </div>
+
+                {!postPreviewMode && (
+                  <div className="flex flex-wrap items-center gap-1.5 mb-2">
+                    <button
+                      type="button"
+                      onClick={() => applyPostFormat('**', '**', 'Qalın mətn')}
+                      className="px-2 py-1 rounded bg-slate-800 hover:bg-slate-700 text-[11px] font-bold text-white border border-slate-700"
+                    >
+                      **Qalın**
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => applyPostFormat('*', '*', 'Qalın')}
+                      className="px-2 py-1 rounded bg-slate-800 hover:bg-slate-700 text-[11px] font-bold text-amber-300 border border-slate-700"
+                    >
+                      *WhatsApp Qalın*
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => applyPostFormat('_', '_', 'Kursiv')}
+                      className="px-2 py-1 rounded bg-slate-800 hover:bg-slate-700 text-[11px] italic text-slate-200 border border-slate-700"
+                    >
+                      _Kursiv_
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => applyPostFormat('## ', '', 'Bölmə Başlığı')}
+                      className="px-2 py-1 rounded bg-slate-800 hover:bg-slate-700 text-[11px] font-semibold text-amber-300 border border-slate-700"
+                    >
+                      ## Başlıq
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => applyPostFormat('- **', '**: ', 'Maddə')}
+                      className="px-2 py-1 rounded bg-slate-800 hover:bg-slate-700 text-[11px] text-slate-200 border border-slate-700"
+                    >
+                      - Siyahı
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => applyPostFormat('> ', '', 'Sitat mətni')}
+                      className="px-2 py-1 rounded bg-slate-800 hover:bg-slate-700 text-[11px] text-slate-200 border border-slate-700"
+                    >
+                      &gt; Sitat
+                    </button>
+                  </div>
+                )}
+
+                {postPreviewMode ? (
+                  <div className="min-h-[160px] max-h-72 overflow-y-auto px-4 py-3 rounded-lg bg-[#090b14] border border-amber-500/25 text-sm">
+                    {editingPost.content?.trim() ? (
+                      <RichContent content={editingPost.content} />
+                    ) : (
+                      <p className="text-slate-500 text-xs">Önizləmə üçün məzmun yazın...</p>
+                    )}
+                  </div>
+                ) : (
+                  <textarea
+                    ref={postContentRef}
+                    rows={7}
+                    required
+                    value={editingPost.content || ''}
+                    onChange={(e) => setEditingPost({ ...editingPost, content: e.target.value })}
+                    placeholder="## Başlıq&#10;- **Hal Finney**: Mətn buraya..."
+                    className="w-full px-3 py-2 rounded-lg bg-[#090b14] border border-slate-700 text-white text-sm font-mono"
+                  />
+                )}
               </div>
 
               <div className="flex items-center justify-end gap-3 pt-3">
                 <button
                   type="button"
-                  onClick={() => setPostModalOpen(false)}
+                  onClick={() => {
+                    setPostPreviewMode(false);
+                    setPostModalOpen(false);
+                  }}
                   className="px-4 py-2 rounded-xl text-xs font-semibold text-slate-400 hover:text-white"
                 >
                   Ləğv et
@@ -1500,7 +1616,7 @@ export default function AdminDashboard({
               </div>
 
               <AdminImageField
-                label="Layihə Şəkli (Firebase Storage və ya URL)"
+                label="Layihə Şəkli (Cloud Firestore və ya URL)"
                 value={editingProject.imageUrl || ''}
                 folder="projects"
                 existingImages={images}

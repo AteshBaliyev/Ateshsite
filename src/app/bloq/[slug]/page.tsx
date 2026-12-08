@@ -10,6 +10,7 @@ import JsonLd from '@/components/JsonLd';
 import PostLikeButton from '@/components/PostLikeButton';
 import PostShareButton from '@/components/PostShareButton';
 import PostViewTracker from '@/components/PostViewTracker';
+import RichContent from '@/components/RichContent';
 import {
   ArrowLeft,
   ArrowRight,
@@ -223,8 +224,8 @@ export default async function BlogPostPage({ params }: BlogPostPageProps) {
           </div>
 
           {/* Post Content Body */}
-          <div className="prose prose-invert max-w-none text-slate-200 leading-relaxed text-sm sm:text-lg space-y-6">
-            <div className="whitespace-pre-line leading-relaxed">{post.content}</div>
+          <div className="max-w-none text-slate-200 leading-relaxed text-sm sm:text-lg">
+            <RichContent content={post.content} />
           </div>
 
           {/* Clickable SEO Tags linking to dedicated Tag Pages */}
