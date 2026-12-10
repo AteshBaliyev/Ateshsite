@@ -30,7 +30,7 @@ export async function generateMetadata({ params }: LocaleHomeProps): Promise<Met
   }
   const locale: Locale = rawLocale;
   const t = translations[locale] || translations.en;
-  const canonicalUrl = locale === 'en' ? SITE_CONFIG.url : `${SITE_CONFIG.url}/${locale}`;
+  const canonicalUrl = `${SITE_CONFIG.url}/${locale}`;
 
   return {
     title: t.meta.siteTitle,

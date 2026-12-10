@@ -2,12 +2,20 @@ import { Post, Project } from '@/types';
 import { getLocalizedPostFields } from '@/lib/blog-translator';
 import { LOCALE_OPTION_MAP, type Locale } from '@/lib/i18n/config';
 
+function resolveCanonicalSiteUrl(): string {
+  const raw = (process.env.NEXT_PUBLIC_SITE_URL || '').trim().replace(/\/+$/, '');
+  if (!raw || raw.includes('.vercel.app') || /^https?:\/\/atesh\.site$/i.test(raw)) {
+    return 'https://www.atesh.site';
+  }
+  return raw;
+}
+
 export const SITE_CONFIG = {
   name: 'Atəş Balıyev (Atesh Baliyev) | Atesh Studio & AI Developer',
   shortName: 'Atəş Balıyev (Atesh Baliyev)',
   description:
     'Atəş Balıyev (Atesh Baliyev) — AI Developer, Atesh Studio və Prime Media Group təsisçisi. Trendim.store, Bondify (@BondifyAppBot), GlowSnake.io, TələbəX və süni intellekt sistemlərinin memarı.',
-  url: process.env.NEXT_PUBLIC_SITE_URL || 'https://atesh.site',
+  url: resolveCanonicalSiteUrl(),
   author: 'Atəş Balıyev (Atesh Baliyev)',
   email: 'atesbaliyev@gmail.com',
   developerStudio: 'Atesh Studio',

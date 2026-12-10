@@ -48,7 +48,7 @@ export const metadata: Metadata = {
     title: 'Atəş Balıyev (Atesh Baliyev) | Atesh Studio & AI Developer',
     description:
       'Atəş Balıyev (Atesh Baliyev) — AI Developer, Atesh Studio və Prime Media Group təsisçisi. Trendim.store, Bondify (@BondifyAppBot), GlowSnake.io, TələbəX və süni intellekt platformaları.',
-    url: 'https://atesh.site',
+    url: SITE_CONFIG.url,
     siteName: 'Atesh Studio — Atəş Balıyev',
     images: [
       {
@@ -106,7 +106,6 @@ export default async function RootLayout({
       className={browserSupported ? 'dark notranslate' : 'dark'}
     >
       <head>
-        <link rel="canonical" href="https://atesh.site" />
         <link rel="icon" type="image/png" sizes="512x512" href="/images/logo.png" />
         <link rel="icon" type="image/png" sizes="192x192" href="/images/logo.png" />
         <link rel="apple-touch-icon" href="/images/logo.png" />
@@ -116,7 +115,7 @@ export default async function RootLayout({
           rel="alternate"
           type="application/rss+xml"
           title="Atəş Bloq — Atəş Balıyev RSS"
-          href="https://atesh.site/rss.xml"
+          href={`${SITE_CONFIG.url}/rss.xml`}
         />
         <meta
           name="google-site-verification"
