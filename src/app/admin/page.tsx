@@ -8,7 +8,7 @@ import {
   getFirebaseHealthStatus,
 } from '@/lib/db';
 import { listImagesFromFirebase } from '@/lib/storage';
-import { getCountryAnalytics } from '@/lib/analytics';
+import { getDetailedAnalytics } from '@/lib/analytics';
 import AdminDashboard from '@/components/AdminDashboard';
 
 export const dynamic = 'force-dynamic';
@@ -28,7 +28,7 @@ export default async function AdminPage() {
     redirect('/admin/login');
   }
 
-  const [posts, projects, videos, messages, firebaseHealth, mediaResult, countries] =
+  const [posts, projects, videos, messages, firebaseHealth, mediaResult] =
     await Promise.all([
       getAllPosts(),
       getAllProjects(),
@@ -36,8 +36,12 @@ export default async function AdminPage() {
       getContactMessages(),
       getFirebaseHealthStatus(),
       listImagesFromFirebase(),
-      getCountryAnalytics(),
     ]);
+
+  const initialAnalytics = await getDetailedAnalytics({
+    period: 'week',
+    posts,
+  });
 
   return (
     <AdminDashboard
@@ -48,7 +52,8 @@ export default async function AdminPage() {
       initialFirebaseHealth={firebaseHealth}
       initialImages={mediaResult.images}
       initialStorageHealth={mediaResult.health}
-      initialCountries={countries}
+      initialCountries={initialAnalytics.countries}
+      initialAnalytics={initialAnalytics}
     />
   );
 }

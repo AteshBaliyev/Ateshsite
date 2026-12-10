@@ -8,6 +8,9 @@ export interface PostLocalization {
   category: string;
   tags: string[];
   readTime?: string;
+  secondaryImageCaption?: string;
+  calloutTitle?: string;
+  calloutBody?: string;
 }
 
 export interface Post {
@@ -17,6 +20,12 @@ export interface Post {
   excerpt: string;
   content: string;
   coverImage: string;
+  secondaryImage?: string;
+  secondaryImageCaption?: string;
+  secondaryImagePlacement?: 'middle' | 'end';
+  calloutTitle?: string;
+  calloutBody?: string;
+  sourceUrl?: string;
   category: string;
   tags: string[];
   readTime: string;
@@ -37,6 +46,58 @@ export interface CountryAnalyticsItem {
   visitors: number;
   articleReads: number;
   lastVisitAt: string;
+}
+
+export type AnalyticsPeriod = 'today' | 'yesterday' | 'week' | 'month' | 'day' | 'range' | 'all';
+
+export interface DailyAnalyticsPoint {
+  date: string;
+  visitors: number;
+  articleReads: number;
+}
+
+export interface TopPostAnalyticsItem {
+  postId: string;
+  title: string;
+  slug: string;
+  reads: number;
+}
+
+export interface AnalyticsBreakdownCounts {
+  devices: {
+    mobile: number;
+    desktop: number;
+    tablet: number;
+  };
+  sources: {
+    direct: number;
+    search: number;
+    ai: number;
+    social: number;
+    referral: number;
+  };
+  locales: Record<string, number>;
+}
+
+export interface DetailedAnalyticsResponse {
+  period: AnalyticsPeriod;
+  fromDate: string;
+  toDate: string;
+  adminSdkActive: boolean;
+  summary: {
+    visitors: number;
+    articleReads: number;
+    totalEvents: number;
+    activeCountries: number;
+    avgDailyVisitors: number;
+  };
+  dailySeries: DailyAnalyticsPoint[];
+  countries: CountryAnalyticsItem[];
+  topPosts: TopPostAnalyticsItem[];
+  devices: AnalyticsBreakdownCounts['devices'];
+  sources: AnalyticsBreakdownCounts['sources'];
+  locales: Record<string, number>;
+  legacyCountries: CountryAnalyticsItem[];
 }
 
 export interface Project {

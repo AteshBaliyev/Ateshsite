@@ -1,6 +1,12 @@
 import { NextResponse } from 'next/server';
 import { incrementPostRealView } from '@/lib/db';
-import { extractCountryFromRequest, recordCountryAnalytics } from '@/lib/analytics';
+import {
+  extractCountryFromRequest,
+  parseDeviceFromUserAgent,
+  parseTrafficSource,
+  recordAnalyticsEvent,
+} from '@/lib/analytics';
+import { isSupportedLocale } from '@/lib/i18n/config';
 import { checkRateLimit, getClientIp } from '@/lib/security';
 
 interface RouteParams {
@@ -20,10 +26,27 @@ export async function POST(request: Request, { params }: RouteParams) {
       return NextResponse.json({ error: 'Post ID tələb olunur' }, { status: 400 });
     }
 
+    const body = await request.json().catch(() => ({}));
+    const rawLocale = typeof body?.locale === 'string' ? body.locale : undefined;
+    const rawReferrer =
+      typeof body?.referrer === 'string' && body.referrer
+        ? body.referrer
+        : request.headers.get('referer');
+
     const country = extractCountryFromRequest(request);
+    const device = parseDeviceFromUserAgent(request.headers.get('user-agent'));
+    const source = parseTrafficSource(rawReferrer);
+
     const [realViews] = await Promise.all([
       incrementPostRealView(id),
-      recordCountryAnalytics(country, 'article_read'),
+      recordAnalyticsEvent({
+        country,
+        eventType: 'article_read',
+        postId: id,
+        device,
+        source,
+        locale: isSupportedLocale(rawLocale) ? rawLocale : undefined,
+      }),
     ]);
 
     return NextResponse.json({ success: true, realViews });

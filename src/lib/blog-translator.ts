@@ -156,7 +156,19 @@ function formatLocalizedReadTime(azReadTime: string, locale: Locale): string {
 }
 
 export async function translatePostToLocale(
-  post: Pick<Post, 'slug' | 'title' | 'excerpt' | 'content' | 'category' | 'tags' | 'readTime'>,
+  post: Pick<
+    Post,
+    | 'slug'
+    | 'title'
+    | 'excerpt'
+    | 'content'
+    | 'category'
+    | 'tags'
+    | 'readTime'
+    | 'secondaryImageCaption'
+    | 'calloutTitle'
+    | 'calloutBody'
+  >,
   targetLocale: Locale,
   englishTitleHint?: string,
   sourceLocale = 'az'
@@ -170,6 +182,9 @@ export async function translatePostToLocale(
       category: post.category,
       tags: post.tags || [],
       readTime: post.readTime || '5 dəqiqə',
+      secondaryImageCaption: post.secondaryImageCaption || undefined,
+      calloutTitle: post.calloutTitle || undefined,
+      calloutBody: post.calloutBody || undefined,
     };
   }
 
@@ -182,9 +197,19 @@ export async function translatePostToLocale(
     ...(post.tags || []).slice(0, 8),
   ].join(separator);
 
-  const [metaTranslated, contentTranslated] = await Promise.all([
+  const optionalParts = [
+    post.secondaryImageCaption || '',
+    post.calloutTitle || '',
+    post.calloutBody || '',
+  ];
+  const hasOptionals = optionalParts.some((v) => v.trim().length > 0);
+
+  const [metaTranslated, contentTranslated, optionalTranslated] = await Promise.all([
     translateRawText(metaJoined, sourceLocale, targetGoogleCode),
     translateMarkdownBody(post.content, sourceLocale, targetGoogleCode),
+    hasOptionals
+      ? translateRawText(optionalParts.map((v) => v.trim() || '-').join(separator), sourceLocale, targetGoogleCode)
+      : Promise.resolve(''),
   ]);
 
   const metaParts = metaTranslated.split(/\s*\|\|\|\s*/).map((s) => s.trim());
@@ -196,6 +221,10 @@ export async function translatePostToLocale(
       ? metaParts.slice(3).filter(Boolean)
       : post.tags || ['AI'];
 
+  const optSplit = optionalTranslated
+    ? optionalTranslated.split(/\s*\|\|\|\s*/).map((s) => s.trim())
+    : [];
+
   const slug = slugifyForLocale(title, targetLocale, englishTitleHint || (targetLocale === 'en' ? title : undefined));
 
   return {
@@ -206,6 +235,9 @@ export async function translatePostToLocale(
     category,
     tags: tags.length > 0 ? tags : post.tags || ['AI'],
     readTime: formatLocalizedReadTime(post.readTime || '5 dəqiqə', targetLocale),
+    secondaryImageCaption: post.secondaryImageCaption ? optSplit[0] || post.secondaryImageCaption : undefined,
+    calloutTitle: post.calloutTitle ? optSplit[1] || post.calloutTitle : undefined,
+    calloutBody: post.calloutBody ? optSplit[2] || post.calloutBody : undefined,
   };
 }
 
@@ -214,7 +246,19 @@ export async function translatePostToLocale(
  * Translates English first so CJK/Devanagari/Arabic slugs derive clean SEO-safe ASCII slugs.
  */
 export async function translatePostToAllLocales(
-  post: Pick<Post, 'slug' | 'title' | 'excerpt' | 'content' | 'category' | 'tags' | 'readTime'>,
+  post: Pick<
+    Post,
+    | 'slug'
+    | 'title'
+    | 'excerpt'
+    | 'content'
+    | 'category'
+    | 'tags'
+    | 'readTime'
+    | 'secondaryImageCaption'
+    | 'calloutTitle'
+    | 'calloutBody'
+  >,
   existing?: Partial<Record<Locale, PostLocalization>>,
   forceAll = false
 ): Promise<Partial<Record<Locale, PostLocalization>>> {
@@ -228,6 +272,9 @@ export async function translatePostToAllLocales(
       category: post.category,
       tags: post.tags || [],
       readTime: post.readTime || '5 dəqiqə',
+      secondaryImageCaption: post.secondaryImageCaption || undefined,
+      calloutTitle: post.calloutTitle || undefined,
+      calloutBody: post.calloutBody || undefined,
     },
   };
 
@@ -275,6 +322,9 @@ export function getLocalizedPostFields(post: Post, locale: Locale): PostLocaliza
       category: loc.category || post.category,
       tags: Array.isArray(loc.tags) && loc.tags.length > 0 ? loc.tags : post.tags || [],
       readTime: loc.readTime || formatLocalizedReadTime(post.readTime, locale),
+      secondaryImageCaption: loc.secondaryImageCaption || post.secondaryImageCaption,
+      calloutTitle: loc.calloutTitle || post.calloutTitle,
+      calloutBody: loc.calloutBody || post.calloutBody,
     };
   }
 
@@ -286,6 +336,9 @@ export function getLocalizedPostFields(post: Post, locale: Locale): PostLocaliza
     category: post.category,
     tags: post.tags || [],
     readTime: formatLocalizedReadTime(post.readTime, locale),
+    secondaryImageCaption: post.secondaryImageCaption,
+    calloutTitle: post.calloutTitle,
+    calloutBody: post.calloutBody,
   };
 }
 

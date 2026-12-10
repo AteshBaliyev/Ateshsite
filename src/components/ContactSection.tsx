@@ -1,12 +1,21 @@
 'use client';
 
 import { useState } from 'react';
-import { MessageSquare, Send, Mail, CheckCircle2, ArrowRight, Sparkles, AlertCircle } from 'lucide-react';
+import Link from 'next/link';
+import { MessageSquare, Send, Mail, CheckCircle2, ArrowRight, ArrowLeft, Sparkles, AlertCircle } from 'lucide-react';
 import { InstagramIcon } from '@/components/Icons';
 import { useLanguage } from '@/context/LanguageContext';
+import { PAGE_DETAIL_LABELS, localizeRoute } from '@/lib/i18n/page-labels';
 
-export default function ContactSection() {
-  const { t } = useLanguage();
+interface ContactSectionProps {
+  isStandalonePage?: boolean;
+}
+
+export default function ContactSection({ isStandalonePage = false }: ContactSectionProps) {
+  const { t, locale } = useLanguage();
+  const labels = PAGE_DETAIL_LABELS[locale] || PAGE_DETAIL_LABELS.en;
+  const contactPageHref = localizeRoute(locale, '/elaqe');
+  const homeHref = localizeRoute(locale, '/');
   const [formState, setFormState] = useState({
     name: '',
     contactInfo: '',
@@ -42,16 +51,35 @@ export default function ContactSection() {
   };
 
   return (
-    <section id="elaqe" aria-label="Contact Section" className="py-20 relative">
+    <section id="elaqe" aria-label="Contact Section" className="py-16 sm:py-20 relative">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="text-center max-w-3xl mx-auto mb-14">
+        {isStandalonePage && (
+          <nav aria-label="Breadcrumb" className="mb-8">
+            <Link
+              href={homeHref}
+              prefetch={true}
+              className="inline-flex items-center gap-2 text-xs font-semibold text-amber-400 hover:text-amber-300 transition"
+            >
+              <ArrowLeft className="w-4 h-4" />
+              <span>{labels.backToHome}</span>
+            </Link>
+          </nav>
+        )}
+
+        <div className="text-center max-w-3xl mx-auto mb-12">
           <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-amber-500/10 border border-amber-500/25 text-amber-400 text-xs font-semibold uppercase tracking-wider mb-3">
             <Mail className="w-3.5 h-3.5" />
             {t.contact.badge}
           </div>
-          <h2 className="text-3xl sm:text-5xl font-extrabold text-white">
-            {t.contact.title}
-          </h2>
+          {isStandalonePage ? (
+            <h1 className="text-3xl sm:text-5xl font-extrabold text-white">
+              {t.contact.title}
+            </h1>
+          ) : (
+            <h2 className="text-3xl sm:text-4xl font-extrabold text-white">
+              {t.contact.title}
+            </h2>
+          )}
           <p className="mt-3 text-slate-300 text-sm sm:text-base">
             {t.contact.subtitle}
           </p>
@@ -135,8 +163,9 @@ export default function ContactSection() {
           </a>
         </div>
 
-        {/* Message Form */}
-        <div className="max-w-2xl mx-auto card-luxury p-8 sm:p-10 border-amber-500/25">
+        {/* Message Form on dedicated /elaqe page OR clean compact portal CTA on homepage */}
+        {isStandalonePage ? (
+          <div className="max-w-2xl mx-auto card-luxury p-6 sm:p-10 border-amber-500/25">
           <h3 className="text-xl font-bold text-white mb-2 flex items-center gap-2">
             <Sparkles className="w-5 h-5 text-amber-400" />
             <span>{t.contact.formTitle}</span>
@@ -235,17 +264,41 @@ export default function ContactSection() {
             </form>
           )}
 
-          {/* Official Email Link */}
-          <div className="mt-6 pt-5 border-t border-slate-800 text-center">
-            <span className="text-xs text-slate-400">{t.contact.officialEmailTitle}: </span>
-            <a
-              href="mailto:atesbaliyev@gmail.com"
-              className="text-xs font-bold text-amber-400 hover:text-amber-300 underline underline-offset-2 ml-1"
-            >
-              atesbaliyev@gmail.com
-            </a>
+            {/* Official Email Link */}
+            <div className="mt-6 pt-5 border-t border-slate-800 text-center">
+              <span className="text-xs text-slate-400">{t.contact.officialEmailTitle}: </span>
+              <a
+                href="mailto:atesbaliyev@gmail.com"
+                className="text-xs font-bold text-amber-400 hover:text-amber-300 underline underline-offset-2 ml-1"
+              >
+                atesbaliyev@gmail.com
+              </a>
+            </div>
           </div>
-        </div>
+        ) : (
+          <div className="max-w-3xl mx-auto card-luxury p-6 border-amber-500/25 flex flex-col sm:flex-row items-center justify-between gap-4">
+            <div className="text-center sm:text-left">
+              <h3 className="text-base sm:text-lg font-bold text-white">{t.contact.formTitle}</h3>
+              <p className="text-xs text-slate-400 mt-1">
+                {t.contact.officialEmailTitle}:{' '}
+                <a
+                  href="mailto:atesbaliyev@gmail.com"
+                  className="text-amber-400 font-bold underline underline-offset-2"
+                >
+                  atesbaliyev@gmail.com
+                </a>
+              </p>
+            </div>
+            <Link
+              href={contactPageHref}
+              prefetch={true}
+              className="gold-button inline-flex items-center gap-2 px-5 py-3 rounded-xl text-xs sm:text-sm font-bold shrink-0"
+            >
+              <span>{labels.contactPageBtn}</span>
+              <ArrowRight className="w-4 h-4" />
+            </Link>
+          </div>
+        )}
       </div>
     </section>
   );

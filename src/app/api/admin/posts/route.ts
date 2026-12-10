@@ -43,6 +43,12 @@ export async function POST(request: Request) {
       createdAt,
       youtubeUrl,
       youtubePlacement,
+      secondaryImage,
+      secondaryImageCaption,
+      secondaryImagePlacement,
+      calloutTitle,
+      calloutBody,
+      sourceUrl,
       autoTranslate,
     } = body;
 
@@ -71,6 +77,12 @@ export async function POST(request: Request) {
     const cleanReadTime = readTime || '5 dəqiqə';
     const cleanYoutubeUrl = youtubeUrl ? sanitizeSafeUrl(youtubeUrl, '') : '';
     const cleanPlacement = youtubePlacement === 'middle' ? 'middle' : 'end';
+    const cleanSecondaryImage = secondaryImage ? sanitizeSafeUrl(secondaryImage, '') : '';
+    const cleanSecondaryCaption = secondaryImageCaption ? String(secondaryImageCaption).trim() : '';
+    const cleanSecondaryPlacement = secondaryImagePlacement === 'end' ? 'end' : 'middle';
+    const cleanCalloutTitle = calloutTitle ? String(calloutTitle).trim() : '';
+    const cleanCalloutBody = calloutBody ? String(calloutBody).trim() : '';
+    const cleanSourceUrl = sourceUrl ? sanitizeSafeUrl(sourceUrl, '') : '';
 
     let translations = undefined;
     if (autoTranslate !== false) {
@@ -84,6 +96,9 @@ export async function POST(request: Request) {
             category: cleanCategory,
             tags: normalizedTags,
             readTime: cleanReadTime,
+            secondaryImageCaption: cleanSecondaryCaption || undefined,
+            calloutTitle: cleanCalloutTitle || undefined,
+            calloutBody: cleanCalloutBody || undefined,
           },
           undefined,
           true
@@ -100,13 +115,19 @@ export async function POST(request: Request) {
       excerpt: cleanExcerpt,
       content,
       coverImage: sanitizeSafeUrl(coverImage, DEFAULT_POST_IMAGE),
+      secondaryImage: cleanSecondaryImage,
+      secondaryImageCaption: cleanSecondaryCaption,
+      secondaryImagePlacement: cleanSecondaryPlacement,
+      calloutTitle: cleanCalloutTitle,
+      calloutBody: cleanCalloutBody,
+      sourceUrl: cleanSourceUrl,
       category: cleanCategory,
       tags: normalizedTags,
       readTime: cleanReadTime,
       published: published !== false,
       views: 0,
-      youtubeUrl: cleanYoutubeUrl || undefined,
-      youtubePlacement: cleanYoutubeUrl ? cleanPlacement : undefined,
+      youtubeUrl: cleanYoutubeUrl,
+      youtubePlacement: cleanPlacement,
       translations,
       createdAt: validCreatedAt,
     });

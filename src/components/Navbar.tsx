@@ -4,18 +4,31 @@ import { useState } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import { usePathname } from 'next/navigation';
-import { Menu, X, MessageSquare, Send, Sparkles, Newspaper } from 'lucide-react';
+import { Menu, X, MessageSquare, Send, Newspaper } from 'lucide-react';
 import { InstagramIcon } from '@/components/Icons';
 import { useLanguage } from '@/context/LanguageContext';
+import { localizeRoute } from '@/lib/i18n/page-labels';
 import LanguageSwitcher from '@/components/LanguageSwitcher';
 
 export default function Navbar() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const { t, locale, isAzAudience } = useLanguage();
   const pathname = usePathname();
-  const isBlogActive = /^\/(?:[a-z]{2}\/)?bloq(?:\/|$)/.test(pathname || '');
-  const blogHref = locale === 'az' ? '/bloq' : `/${locale}/bloq`;
-  const homeHref = '/';
+  const cleanPath = (pathname || '/').replace(/^\/(?:en|az|zh|ru|tr|es|hi|ar|fr|de)(?=\/|$)/, '') || '/';
+  const isBlogActive = cleanPath === '/bloq' || cleanPath.startsWith('/bloq/');
+  const isStudioActive = cleanPath === '/atesh-studio' || cleanPath.startsWith('/atesh-studio/');
+  const isAboutActive = cleanPath === '/haqqimda';
+  const isProjectsActive = cleanPath === '/layiheler' || cleanPath.startsWith('/layiheler/') || cleanPath.startsWith('/projects/');
+  const isVideosActive = cleanPath === '/videolar';
+  const isContactActive = cleanPath === '/elaqe';
+
+  const homeHref = localizeRoute(locale, '/');
+  const studioHref = localizeRoute(locale, '/atesh-studio');
+  const aboutHref = localizeRoute(locale, '/haqqimda');
+  const projectsHref = localizeRoute(locale, '/layiheler');
+  const videosHref = '/videolar';
+  const blogHref = localizeRoute(locale, '/bloq');
+  const contactHref = localizeRoute(locale, '/elaqe');
 
   return (
     <header className="sticky top-0 z-50 w-full border-b border-amber-500/15 bg-[#07080c]/90 backdrop-blur-md">
@@ -36,9 +49,8 @@ export default function Navbar() {
               </div>
             </div>
             <div className="min-w-0 notranslate" translate="no">
-              <div className="font-bold text-sm sm:text-lg text-slate-100 tracking-wide flex items-center gap-1 truncate">
-                <span className="truncate">Atəş Balıyev</span>
-                <Sparkles className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+              <div className="font-bold text-sm sm:text-lg text-slate-100 tracking-wide truncate">
+                Atəş Balıyev
               </div>
               <p className="hidden sm:block text-[11px] sm:text-xs text-amber-400/90 font-medium truncate">
                 {t.nav.tagline}
@@ -56,31 +68,47 @@ export default function Navbar() {
               {t.nav.home}
             </Link>
             <Link
-              href="/#atesh-studio"
+              href={studioHref}
               prefetch={true}
-              className="px-3 py-2 rounded-lg text-amber-300 hover:text-amber-200 hover:bg-amber-500/15 transition font-semibold"
+              className={`px-3 py-2 rounded-lg transition font-semibold ${
+                isStudioActive
+                  ? 'bg-amber-500/20 text-amber-300 border border-amber-500/30'
+                  : 'text-amber-300 hover:text-amber-200 hover:bg-amber-500/15'
+              }`}
             >
               {t.nav.studio}
             </Link>
             <Link
-              href="/#haqqimda"
+              href={aboutHref}
               prefetch={true}
-              className="px-3 py-2 rounded-lg hover:text-amber-400 hover:bg-amber-500/10 transition"
+              className={`px-3 py-2 rounded-lg transition ${
+                isAboutActive
+                  ? 'bg-amber-500/20 text-amber-300'
+                  : 'hover:text-amber-400 hover:bg-amber-500/10'
+              }`}
             >
               {t.nav.about}
             </Link>
             <Link
-              href="/#layiheler"
+              href={projectsHref}
               prefetch={true}
-              className="px-3 py-2 rounded-lg hover:text-amber-400 hover:bg-amber-500/10 transition"
+              className={`px-3 py-2 rounded-lg transition ${
+                isProjectsActive
+                  ? 'bg-amber-500/20 text-amber-300'
+                  : 'hover:text-amber-400 hover:bg-amber-500/10'
+              }`}
             >
               {t.nav.projects}
             </Link>
             {isAzAudience && (
               <Link
-                href="/#youtube"
+                href={videosHref}
                 prefetch={true}
-                className="px-3 py-2 rounded-lg hover:text-amber-400 hover:bg-amber-500/10 transition"
+                className={`px-3 py-2 rounded-lg transition ${
+                  isVideosActive
+                    ? 'bg-amber-500/20 text-amber-300'
+                    : 'hover:text-amber-400 hover:bg-amber-500/10'
+                }`}
               >
                 {t.nav.videos}
               </Link>
@@ -98,9 +126,13 @@ export default function Navbar() {
               <span>{t.nav.blog}</span>
             </Link>
             <Link
-              href="/#elaqe"
+              href={contactHref}
               prefetch={true}
-              className="px-3 py-2 rounded-lg hover:text-amber-400 hover:bg-amber-500/10 transition"
+              className={`px-3 py-2 rounded-lg transition ${
+                isContactActive
+                  ? 'bg-amber-500/20 text-amber-300'
+                  : 'hover:text-amber-400 hover:bg-amber-500/10'
+              }`}
             >
               {t.nav.contact}
             </Link>
@@ -176,39 +208,59 @@ export default function Navbar() {
               <span>{t.nav.blog}</span>
             </Link>
             <Link
-              href="/#atesh-studio"
+              href={studioHref}
               onClick={() => setMobileMenuOpen(false)}
-              className="px-3 py-2.5 rounded-lg text-slate-200 hover:bg-amber-500/15 hover:text-amber-400 transition"
+              className={`px-3 py-2.5 rounded-lg transition ${
+                isStudioActive
+                  ? 'bg-amber-500/20 text-amber-300'
+                  : 'text-slate-200 hover:bg-amber-500/15 hover:text-amber-400'
+              }`}
             >
               {t.nav.studio}
             </Link>
             <Link
-              href="/#haqqimda"
+              href={aboutHref}
               onClick={() => setMobileMenuOpen(false)}
-              className="px-3 py-2.5 rounded-lg text-slate-200 hover:bg-amber-500/15 hover:text-amber-400 transition"
+              className={`px-3 py-2.5 rounded-lg transition ${
+                isAboutActive
+                  ? 'bg-amber-500/20 text-amber-300'
+                  : 'text-slate-200 hover:bg-amber-500/15 hover:text-amber-400'
+              }`}
             >
               {t.nav.about}
             </Link>
             <Link
-              href="/#layiheler"
+              href={projectsHref}
               onClick={() => setMobileMenuOpen(false)}
-              className="px-3 py-2.5 rounded-lg text-slate-200 hover:bg-amber-500/15 hover:text-amber-400 transition"
+              className={`px-3 py-2.5 rounded-lg transition ${
+                isProjectsActive
+                  ? 'bg-amber-500/20 text-amber-300'
+                  : 'text-slate-200 hover:bg-amber-500/15 hover:text-amber-400'
+              }`}
             >
               {t.nav.projects}
             </Link>
             {isAzAudience && (
               <Link
-                href="/#youtube"
+                href={videosHref}
                 onClick={() => setMobileMenuOpen(false)}
-                className="px-3 py-2.5 rounded-lg text-slate-200 hover:bg-amber-500/15 hover:text-amber-400 transition"
+                className={`px-3 py-2.5 rounded-lg transition ${
+                  isVideosActive
+                    ? 'bg-amber-500/20 text-amber-300'
+                    : 'text-slate-200 hover:bg-amber-500/15 hover:text-amber-400'
+                }`}
               >
                 {t.nav.videos}
               </Link>
             )}
             <Link
-              href="/#elaqe"
+              href={contactHref}
               onClick={() => setMobileMenuOpen(false)}
-              className="px-3 py-2.5 rounded-lg text-slate-200 hover:bg-amber-500/15 hover:text-amber-400 transition"
+              className={`px-3 py-2.5 rounded-lg transition ${
+                isContactActive
+                  ? 'bg-amber-500/20 text-amber-300'
+                  : 'text-slate-200 hover:bg-amber-500/15 hover:text-amber-400'
+              }`}
             >
               {t.nav.contact}
             </Link>

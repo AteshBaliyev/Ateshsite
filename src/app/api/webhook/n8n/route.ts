@@ -48,6 +48,11 @@ export async function POST(request: Request) {
             category: String(data.category || 'Süni İntellekt'),
             tags,
             readTime: String(data.readTime || '5 dəqiqə'),
+            secondaryImageCaption: data.secondaryImageCaption
+              ? String(data.secondaryImageCaption)
+              : undefined,
+            calloutTitle: data.calloutTitle ? String(data.calloutTitle) : undefined,
+            calloutBody: data.calloutBody ? String(data.calloutBody) : undefined,
           });
         } catch {
           // Proceed cleanly without blocking webhook
@@ -57,7 +62,13 @@ export async function POST(request: Request) {
         ...data,
         slug: cleanSlug,
         coverImage: sanitizeSafeUrl(data.coverImage, DEFAULT_POST_IMAGE),
-        youtubeUrl: data.youtubeUrl ? sanitizeSafeUrl(data.youtubeUrl, '') : undefined,
+        secondaryImage: data.secondaryImage ? sanitizeSafeUrl(data.secondaryImage, '') : '',
+        secondaryImageCaption: data.secondaryImageCaption ? String(data.secondaryImageCaption).trim() : '',
+        secondaryImagePlacement: data.secondaryImagePlacement === 'end' ? 'end' : 'middle',
+        calloutTitle: data.calloutTitle ? String(data.calloutTitle).trim() : '',
+        calloutBody: data.calloutBody ? String(data.calloutBody).trim() : '',
+        sourceUrl: data.sourceUrl ? sanitizeSafeUrl(data.sourceUrl, '') : '',
+        youtubeUrl: data.youtubeUrl ? sanitizeSafeUrl(data.youtubeUrl, '') : '',
         youtubePlacement: data.youtubePlacement === 'middle' ? 'middle' : 'end',
         translations,
       };

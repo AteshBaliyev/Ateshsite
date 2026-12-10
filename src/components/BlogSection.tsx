@@ -7,10 +7,12 @@ import { Post } from '@/types';
 import type { Locale } from '@/lib/i18n/config';
 import { translations } from '@/lib/translations';
 import { getLocalizedPostFields } from '@/lib/blog-translator';
+import { PAGE_DETAIL_LABELS, localizeRoute } from '@/lib/i18n/page-labels';
 import {
   BookOpen,
   Clock,
   Calendar,
+  ArrowLeft,
   ArrowRight,
   Search,
   X,
@@ -140,7 +142,10 @@ export default function BlogSection({
     searchQuery.trim() !== '' || effectiveSelectedCategory !== 'all' || selectedTag !== '';
 
   const leadEntry = !hasActiveFilter && filteredEntries.length > 0 ? filteredEntries[0] : null;
-  const feedEntries = leadEntry ? filteredEntries.slice(1) : filteredEntries;
+  const allFeedEntries = leadEntry ? filteredEntries.slice(1) : filteredEntries;
+  const feedEntries = isStandalonePage ? allFeedEntries : allFeedEntries.slice(0, 2);
+  const labels = PAGE_DETAIL_LABELS[activeLocale] || PAGE_DETAIL_LABELS.en;
+  const homeHref = localizeRoute(activeLocale, '/');
 
   const postHref = (slug: string) =>
     activeLocale === 'az' && !forcedLocale ? `/bloq/${slug}` : `/${activeLocale}/bloq/${slug}`;
@@ -156,6 +161,19 @@ export default function BlogSection({
       } relative bg-[#080a11] border-t border-b border-amber-500/10`}
     >
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        {isStandalonePage && (
+          <nav aria-label="Breadcrumb" className="mb-6">
+            <Link
+              href={homeHref}
+              prefetch={true}
+              className="inline-flex items-center gap-2 text-xs font-semibold text-amber-400 hover:text-amber-300 transition"
+            >
+              <ArrowLeft className="w-4 h-4" />
+              <span>{labels.backToHome}</span>
+            </Link>
+          </nav>
+        )}
+
         {/* Blog Header */}
         <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-8">
           <div>
@@ -185,107 +203,109 @@ export default function BlogSection({
             <Link
               href={blogPortalHref}
               prefetch={true}
-              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-amber-500/15 border border-amber-500/35 text-xs font-bold text-amber-300 hover:bg-amber-500/25 transition self-start md:self-auto shrink-0"
+              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-amber-500/15 border border-amber-500/35 text-xs font-bold text-amber-300 hover:bg-amber-500 hover:text-black transition self-start md:self-auto shrink-0"
             >
-              <span>{t.blog.allPostsBtn}</span>
+              <span>{labels.allPostsBtn} ({visiblePosts.length})</span>
               <ArrowRight className="w-4 h-4" />
             </Link>
           )}
         </div>
 
-        {/* Search & Filter Bar */}
-        <div className="mb-8 space-y-4">
-          <div className="flex flex-col sm:flex-row gap-3">
-            <div className="relative flex-1">
-              <Search className="w-4 h-4 text-amber-400/80 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-              <input
-                type="search"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder={t.blog.searchPlaceholder}
-                aria-label={t.blog.searchPlaceholder}
-                className="w-full pl-10 pr-10 py-3 rounded-xl bg-[#0e1220] border border-amber-500/25 text-white placeholder-slate-400 text-xs sm:text-sm focus:outline-none focus:border-amber-400 transition shadow-inner"
-              />
-              {searchQuery && (
+        {/* Full Search, Category & Tag Filters rendered cleanly on standalone /bloq pages */}
+        {isStandalonePage && (
+          <div className="mb-8 space-y-4">
+            <div className="flex flex-col sm:flex-row gap-3">
+              <div className="relative flex-1">
+                <Search className="w-4 h-4 text-amber-400/80 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <input
+                  type="search"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  placeholder={t.blog.searchPlaceholder}
+                  aria-label={t.blog.searchPlaceholder}
+                  className="w-full pl-10 pr-10 py-3 rounded-xl bg-[#0e1220] border border-amber-500/25 text-white placeholder-slate-400 text-xs sm:text-sm focus:outline-none focus:border-amber-400 transition shadow-inner"
+                />
+                {searchQuery && (
+                  <button
+                    type="button"
+                    onClick={() => setSearchQuery('')}
+                    aria-label="Clear search"
+                    className="absolute right-3 top-1/2 -translate-y-1/2 p-1 rounded-md text-slate-400 hover:text-white"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                )}
+              </div>
+
+              {hasActiveFilter && (
                 <button
                   type="button"
-                  onClick={() => setSearchQuery('')}
-                  aria-label="Clear search"
-                  className="absolute right-3 top-1/2 -translate-y-1/2 p-1 rounded-md text-slate-400 hover:text-white"
+                  onClick={() => {
+                    setSearchQuery('');
+                    setSelectedCategory('all');
+                    setSelectedTag('');
+                  }}
+                  className="px-4 py-2.5 rounded-xl bg-slate-800/80 border border-slate-700 text-xs font-semibold text-slate-200 hover:text-amber-300 transition flex items-center justify-center gap-1.5 shrink-0"
                 >
-                  <X className="w-4 h-4" />
+                  <X className="w-3.5 h-3.5" />
+                  <span>{t.blog.clearFilters}</span>
                 </button>
               )}
             </div>
 
-            {hasActiveFilter && (
-              <button
-                type="button"
-                onClick={() => {
-                  setSearchQuery('');
-                  setSelectedCategory('all');
-                  setSelectedTag('');
-                }}
-                className="px-4 py-2.5 rounded-xl bg-slate-800/80 border border-slate-700 text-xs font-semibold text-slate-200 hover:text-amber-300 transition flex items-center justify-center gap-1.5 shrink-0"
-              >
-                <X className="w-3.5 h-3.5" />
-                <span>{t.blog.clearFilters}</span>
-              </button>
-            )}
-          </div>
-
-          {/* Horizontal Scrollable Categories */}
-          <div className="flex items-center gap-2 overflow-x-auto pb-1 -mx-1 px-1">
-            {categories.map((cat) => {
-              const active = effectiveSelectedCategory === cat;
-              return (
-                <button
-                  key={cat}
-                  type="button"
-                  onClick={() => setSelectedCategory(cat)}
-                  className={`px-3.5 py-1.5 rounded-full text-xs font-bold whitespace-nowrap transition shrink-0 border ${
-                    active
-                      ? 'bg-gradient-to-r from-amber-400 to-yellow-500 text-black border-amber-400 shadow-[0_2px_12px_rgba(245,158,11,0.35)]'
-                      : 'bg-[#0e1220] text-slate-300 border-slate-800 hover:border-amber-500/40 hover:text-white'
-                  }`}
-                >
-                  {cat === 'all' ? t.blog.allCategories : cat}
-                </button>
-              );
-            })}
-          </div>
-
-          {/* Clickable SEO Tag Cloud */}
-          {popularTags.length > 0 && (
-            <div className="flex items-center gap-1.5 overflow-x-auto pb-1 -mx-1 px-1">
-              <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-slate-400 shrink-0 mr-1">
-                <Tag className="w-3 h-3 text-amber-400" />
-                <span className="hidden sm:inline">{t.blog.tagsLabel}:</span>
-              </span>
-              {popularTags.map((tag) => {
-                const tagSlug = slugifyTag(tag) || tag.toLowerCase();
-                const isSelected =
-                  selectedTag &&
-                  (slugifyTag(selectedTag) === tagSlug ||
-                    selectedTag.toLowerCase() === tag.toLowerCase());
+            {/* Horizontal Scrollable Categories */}
+            <div className="flex items-center gap-2 overflow-x-auto pb-1 -mx-1 px-1">
+              {categories.map((cat) => {
+                const active = effectiveSelectedCategory === cat;
                 return (
-                  <Link
-                    key={tag}
-                    href={`/bloq/etiket/${encodeURIComponent(tagSlug)}`}
-                    prefetch={true}
-                    className={`px-2.5 py-1 rounded-lg text-[11px] font-medium whitespace-nowrap transition shrink-0 border ${
-                      isSelected
-                        ? 'bg-amber-500/25 border-amber-400 text-amber-200'
-                        : 'bg-[#0c0f1b] border-slate-800/90 text-slate-300 hover:border-amber-500/40 hover:text-amber-300'
+                  <button
+                    key={cat}
+                    type="button"
+                    onClick={() => setSelectedCategory(cat)}
+                    className={`px-3.5 py-1.5 rounded-full text-xs font-bold whitespace-nowrap transition shrink-0 border ${
+                      active
+                        ? 'bg-gradient-to-r from-amber-400 to-yellow-500 text-black border-amber-400 shadow-[0_2px_12px_rgba(245,158,11,0.35)]'
+                        : 'bg-[#0e1220] text-slate-300 border-slate-800 hover:border-amber-500/40 hover:text-white'
                     }`}
                   >
-                    #{tag}
-                  </Link>
+                    {cat === 'all' ? t.blog.allCategories : cat}
+                  </button>
                 );
               })}
             </div>
-          )}
-        </div>
+
+            {/* Clickable SEO Tag Cloud */}
+            {popularTags.length > 0 && (
+              <div className="flex items-center gap-1.5 overflow-x-auto pb-1 -mx-1 px-1">
+                <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-slate-400 shrink-0 mr-1">
+                  <Tag className="w-3 h-3 text-amber-400" />
+                  <span className="hidden sm:inline">{t.blog.tagsLabel}:</span>
+                </span>
+                {popularTags.map((tag) => {
+                  const tagSlug = slugifyTag(tag) || tag.toLowerCase();
+                  const isSelected =
+                    selectedTag &&
+                    (slugifyTag(selectedTag) === tagSlug ||
+                      selectedTag.toLowerCase() === tag.toLowerCase());
+                  return (
+                    <Link
+                      key={tag}
+                      href={`/bloq/etiket/${encodeURIComponent(tagSlug)}`}
+                      prefetch={true}
+                      className={`px-2.5 py-1 rounded-lg text-[11px] font-medium whitespace-nowrap transition shrink-0 border ${
+                        isSelected
+                          ? 'bg-amber-500/25 border-amber-400 text-amber-200'
+                          : 'bg-[#0c0f1b] border-slate-800/90 text-slate-300 hover:border-amber-500/40 hover:text-amber-300'
+                      }`}
+                    >
+                      #{tag}
+                    </Link>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        )}
 
         {/* Empty State */}
         {filteredEntries.length === 0 ? (

@@ -167,12 +167,20 @@ export function LanguageProvider({
 
         if (cleanSegments[0] === 'bloq' && cleanSegments[1] && cleanSegments[1] !== 'etiket') {
           const nextSlug = localizedSlugs?.[newLocale] || cleanSegments[1];
-          router.push(`/${newLocale}/bloq/${nextSlug}`);
+          router.push(newLocale === 'az' ? `/bloq/${nextSlug}` : `/${newLocale}/bloq/${nextSlug}`);
           return;
         }
 
-        if (cleanSegments[0] === 'bloq' && cleanSegments.length === 1) {
-          router.push(`/${newLocale}/bloq`);
+        const localizedSectionHeads = new Set([
+          'bloq',
+          'atesh-studio',
+          'haqqimda',
+          'layiheler',
+          'elaqe',
+        ]);
+        if (cleanSegments[0] && localizedSectionHeads.has(cleanSegments[0])) {
+          const restPath = `/${cleanSegments.join('/')}`;
+          router.push(newLocale === 'az' ? restPath : `/${newLocale}${restPath}`);
           return;
         }
 

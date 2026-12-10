@@ -5,11 +5,18 @@ import Image from 'next/image';
 import { ShieldCheck, FileText, Smartphone, Mail } from 'lucide-react';
 import { YouTubeIcon, InstagramIcon, GitHubIcon } from '@/components/Icons';
 import { useLanguage } from '@/context/LanguageContext';
+import { localizeRoute } from '@/lib/i18n/page-labels';
 import LanguageSwitcher from '@/components/LanguageSwitcher';
 
 export default function Footer() {
   const { t, locale, isAzAudience } = useLanguage();
-  const blogHref = locale === 'az' ? '/bloq' : `/${locale}/bloq`;
+  const homeHref = localizeRoute(locale, '/');
+  const studioHref = localizeRoute(locale, '/atesh-studio');
+  const aboutHref = localizeRoute(locale, '/haqqimda');
+  const projectsHref = localizeRoute(locale, '/layiheler');
+  const videosHref = '/videolar';
+  const blogHref = localizeRoute(locale, '/bloq');
+  const contactHref = localizeRoute(locale, '/elaqe');
 
   return (
     <footer className="border-t border-amber-500/15 bg-[#06070a] text-slate-400 text-sm relative">
@@ -17,7 +24,7 @@ export default function Footer() {
         <div className="grid grid-cols-1 md:grid-cols-4 gap-10">
           {/* Identity & Mission */}
           <div className="md:col-span-2 space-y-4">
-            <Link href="/" prefetch={true} className="flex items-center space-x-3 group">
+            <Link href={homeHref} prefetch={true} className="flex items-center space-x-3 group">
               <div className="relative w-11 h-11 rounded-xl bg-gradient-to-br from-amber-400 via-yellow-500 to-amber-600 p-[1.5px] shadow-[0_0_15px_rgba(212,175,55,0.3)]">
                 <div className="w-full h-full bg-[#07080d] rounded-[10px] overflow-hidden flex items-center justify-center p-1">
                   <Image
@@ -96,23 +103,23 @@ export default function Footer() {
             <h4 className="text-white font-bold text-sm tracking-wide mb-4">{t.nav.home}</h4>
             <ul className="space-y-2.5 text-xs">
               <li>
-                <Link href="/#atesh-studio" className="hover:text-amber-400 transition">
+                <Link href={studioHref} className="hover:text-amber-400 transition">
                   {t.nav.studio}
                 </Link>
               </li>
               <li>
-                <Link href="/#haqqimda" className="hover:text-amber-400 transition">
+                <Link href={aboutHref} className="hover:text-amber-400 transition">
                   {t.nav.about}
                 </Link>
               </li>
               <li>
-                <Link href="/#layiheler" className="hover:text-amber-400 transition">
+                <Link href={projectsHref} className="hover:text-amber-400 transition">
                   {t.nav.projects}
                 </Link>
               </li>
               {isAzAudience && (
                 <li>
-                  <Link href="/#youtube" className="hover:text-amber-400 transition">
+                  <Link href={videosHref} className="hover:text-amber-400 transition">
                     {t.nav.videos}
                   </Link>
                 </li>
@@ -123,7 +130,7 @@ export default function Footer() {
                 </Link>
               </li>
               <li>
-                <Link href="/#elaqe" className="hover:text-amber-400 transition">
+                <Link href={contactHref} className="hover:text-amber-400 transition">
                   {t.nav.contact}
                 </Link>
               </li>

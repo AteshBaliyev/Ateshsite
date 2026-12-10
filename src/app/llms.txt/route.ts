@@ -4,6 +4,7 @@ import path from 'path';
 import { getAllPosts, getAllProjects } from '@/lib/db';
 import { SITE_CONFIG, toAbsoluteUrl } from '@/lib/seo';
 import { LOCALE_OPTIONS } from '@/lib/i18n/config';
+import { STUDIO_APPS } from '@/data/studioApps';
 
 export const dynamic = 'force-dynamic';
 
@@ -22,9 +23,15 @@ Founder: Atəş Balıyev (Atesh Baliyev)
 Awards: SAF 2025 VEX V5 Robotics Gold Medal, TransportTech AgTech 1st Place (4444 AZN).`;
   }
 
-  content += `\n\n---\n\n## 7. Supported Global Languages & Localized Portals\n`;
+  content += `\n\n---\n\n## 7. Supported Global Languages & Dedicated Section Portals\n`;
   content += LOCALE_OPTIONS.map(
-    (opt) => `- **${opt.nativeName} (${opt.shortLabel})**: ${SITE_CONFIG.url}/${opt.id} | Blog: ${SITE_CONFIG.url}/${opt.id}/bloq`
+    (opt) =>
+      `- **${opt.nativeName} (${opt.shortLabel})**: ${SITE_CONFIG.url}/${opt.id} | Studio: ${SITE_CONFIG.url}/${opt.id}/atesh-studio | About: ${SITE_CONFIG.url}/${opt.id}/haqqimda | Blog: ${SITE_CONFIG.url}/${opt.id}/bloq`
+  ).join('\n');
+
+  content += `\n\n### Atesh Studio Dedicated Product Slugs (${SITE_CONFIG.url}/atesh-studio)\n`;
+  content += STUDIO_APPS.map(
+    (app) => `- **${app.name}**: ${SITE_CONFIG.url}/atesh-studio/${app.id} — ${app.tagline.en}`
   ).join('\n');
 
   try {

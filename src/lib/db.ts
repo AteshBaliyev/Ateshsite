@@ -404,6 +404,12 @@ export async function savePost(
   let existingTranslations = post.translations;
   let existingYoutubeUrl = post.youtubeUrl;
   let existingYoutubePlacement = post.youtubePlacement;
+  let existingSecondaryImage = post.secondaryImage;
+  let existingSecondaryImageCaption = post.secondaryImageCaption;
+  let existingSecondaryImagePlacement = post.secondaryImagePlacement;
+  let existingCalloutTitle = post.calloutTitle;
+  let existingCalloutBody = post.calloutBody;
+  let existingSourceUrl = post.sourceUrl;
 
   try {
     if (post.id) {
@@ -421,6 +427,22 @@ export async function savePost(
           post.youtubePlacement !== undefined
             ? post.youtubePlacement
             : existingData.youtubePlacement;
+        existingSecondaryImage =
+          post.secondaryImage !== undefined ? post.secondaryImage : existingData.secondaryImage;
+        existingSecondaryImageCaption =
+          post.secondaryImageCaption !== undefined
+            ? post.secondaryImageCaption
+            : existingData.secondaryImageCaption;
+        existingSecondaryImagePlacement =
+          post.secondaryImagePlacement !== undefined
+            ? post.secondaryImagePlacement
+            : existingData.secondaryImagePlacement;
+        existingCalloutTitle =
+          post.calloutTitle !== undefined ? post.calloutTitle : existingData.calloutTitle;
+        existingCalloutBody =
+          post.calloutBody !== undefined ? post.calloutBody : existingData.calloutBody;
+        existingSourceUrl =
+          post.sourceUrl !== undefined ? post.sourceUrl : existingData.sourceUrl;
       }
     }
 
@@ -432,8 +454,14 @@ export async function savePost(
       realViews: existingRealViews,
       realLikes: existingRealLikes,
       translations: existingTranslations,
-      youtubeUrl: existingYoutubeUrl,
-      youtubePlacement: existingYoutubePlacement,
+      youtubeUrl: existingYoutubeUrl || undefined,
+      youtubePlacement: existingYoutubeUrl ? existingYoutubePlacement : undefined,
+      secondaryImage: existingSecondaryImage || undefined,
+      secondaryImageCaption: existingSecondaryImage ? existingSecondaryImageCaption || undefined : undefined,
+      secondaryImagePlacement: existingSecondaryImage ? existingSecondaryImagePlacement || 'middle' : undefined,
+      calloutTitle: existingCalloutTitle || undefined,
+      calloutBody: existingCalloutBody || undefined,
+      sourceUrl: existingSourceUrl || undefined,
       createdAt: existingCreatedAt,
       updatedAt: now,
     };

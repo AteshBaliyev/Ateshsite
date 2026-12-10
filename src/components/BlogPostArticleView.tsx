@@ -14,6 +14,7 @@ import PostViewTracker from '@/components/PostViewTracker';
 import RichContent from '@/components/RichContent';
 import BlogYouTubeCard from '@/components/BlogYouTubeCard';
 import BlogLocaleSync from '@/components/BlogLocaleSync';
+import { PAGE_DETAIL_LABELS } from '@/lib/i18n/page-labels';
 import {
   ArrowLeft,
   ArrowRight,
@@ -21,9 +22,10 @@ import {
   Calendar,
   MessageSquare,
   Send,
-  Sparkles,
   Tag,
   Eye,
+  ExternalLink,
+  Lightbulb,
 } from 'lucide-react';
 
 interface BlogPostArticleViewProps {
@@ -32,14 +34,26 @@ interface BlogPostArticleViewProps {
   locale: Locale;
 }
 
-function splitContentForMiddleEmbed(content: string): [string, string] | null {
+function splitContentAtRatio(content: string, ratio = 0.5): [string, string] | null {
   const blocks = content.split(/\n{2,}/);
   if (blocks.length < 3) return null;
-  const mid = Math.ceil(blocks.length / 2);
-  const firstHalf = blocks.slice(0, mid).join('\n\n').trim();
-  const secondHalf = blocks.slice(mid).join('\n\n').trim();
-  if (!firstHalf || !secondHalf) return null;
-  return [firstHalf, secondHalf];
+  const idx = Math.max(1, Math.min(blocks.length - 1, Math.round(blocks.length * ratio)));
+  const first = blocks.slice(0, idx).join('\n\n').trim();
+  const second = blocks.slice(idx).join('\n\n').trim();
+  if (!first || !second) return null;
+  return [first, second];
+}
+
+function splitContentInThree(content: string): [string, string, string] | null {
+  const blocks = content.split(/\n{2,}/);
+  if (blocks.length < 4) return null;
+  const firstEnd = Math.max(1, Math.round(blocks.length * 0.35));
+  const secondEnd = Math.max(firstEnd + 1, Math.round(blocks.length * 0.7));
+  const p1 = blocks.slice(0, firstEnd).join('\n\n').trim();
+  const p2 = blocks.slice(firstEnd, secondEnd).join('\n\n').trim();
+  const p3 = blocks.slice(secondEnd).join('\n\n').trim();
+  if (!p1 || !p2 || !p3) return null;
+  return [p1, p2, p3];
 }
 
 export default function BlogPostArticleView({
@@ -75,8 +89,41 @@ export default function BlogPostArticleView({
     })
     .slice(0, 2);
 
-  const hasMiddlePlacement = post.youtubeUrl && post.youtubePlacement === 'middle';
-  const splitBlocks = hasMiddlePlacement ? splitContentForMiddleEmbed(loc.content) : null;
+  const hasMiddleVideo = Boolean(post.youtubeUrl && post.youtubePlacement === 'middle');
+  const hasSecondaryImg = Boolean(post.secondaryImage?.trim());
+  const hasMiddleImage = hasSecondaryImg && post.secondaryImagePlacement !== 'end';
+  const labels = PAGE_DETAIL_LABELS[locale] || PAGE_DETAIL_LABELS.en;
+
+  const threeWaySplit =
+    hasMiddleImage && hasMiddleVideo ? splitContentInThree(loc.content) : null;
+  const singleMiddleSplit =
+    !threeWaySplit && (hasMiddleImage || hasMiddleVideo)
+      ? splitContentAtRatio(loc.content, 0.5)
+      : null;
+
+  const renderSecondaryFigure = () => {
+    if (!hasSecondaryImg || !post.secondaryImage) return null;
+    const caption = loc.secondaryImageCaption || post.secondaryImageCaption;
+    return (
+      <figure className="my-8">
+        <div className="relative aspect-video w-full rounded-2xl overflow-hidden border border-amber-500/25 shadow-xl bg-slate-900">
+          <Image
+            src={post.secondaryImage}
+            alt={caption ? `${caption} — ${loc.title}` : `${loc.title} — Atəş Balıyev`}
+            fill
+            sizes="(max-width: 1000px) 100vw, 1000px"
+            className="object-cover"
+            unoptimized
+          />
+        </div>
+        {caption && (
+          <figcaption className="mt-2.5 text-xs text-slate-400 text-center italic">
+            {caption}
+          </figcaption>
+        )}
+      </figure>
+    );
+  };
 
   return (
     <>
@@ -183,23 +230,79 @@ export default function BlogPostArticleView({
             </div>
           </div>
 
-          {/* Post Content Body + Optional AZ-Only YouTube Embed (middle or end) */}
+          {/* Post Content Body + Optional Middle/End Image, Callout & AZ-Only YouTube Embed */}
           <div className="max-w-none text-slate-200 leading-relaxed text-sm sm:text-lg">
-            {splitBlocks ? (
+            {threeWaySplit ? (
               <>
-                <RichContent content={splitBlocks[0]} />
+                <RichContent content={threeWaySplit[0]} />
+                {renderSecondaryFigure()}
+                <RichContent content={threeWaySplit[1]} />
                 <BlogYouTubeCard youtubeUrl={post.youtubeUrl} articleTitle={loc.title} />
-                <RichContent content={splitBlocks[1]} />
+                <RichContent content={threeWaySplit[2]} />
+              </>
+            ) : singleMiddleSplit ? (
+              <>
+                <RichContent content={singleMiddleSplit[0]} />
+                {hasMiddleImage && renderSecondaryFigure()}
+                {hasMiddleVideo && (
+                  <BlogYouTubeCard youtubeUrl={post.youtubeUrl} articleTitle={loc.title} />
+                )}
+                <RichContent content={singleMiddleSplit[1]} />
+                {hasSecondaryImg && !hasMiddleImage && renderSecondaryFigure()}
+                {post.youtubeUrl && !hasMiddleVideo && (
+                  <BlogYouTubeCard youtubeUrl={post.youtubeUrl} articleTitle={loc.title} />
+                )}
               </>
             ) : (
               <>
                 <RichContent content={loc.content} />
+                {hasSecondaryImg && renderSecondaryFigure()}
                 {post.youtubeUrl && (
                   <BlogYouTubeCard youtubeUrl={post.youtubeUrl} articleTitle={loc.title} />
                 )}
               </>
             )}
           </div>
+
+          {/* Optional Callout / Key Takeaway Note */}
+          {(loc.calloutBody || loc.calloutTitle) && (
+            <aside className="mt-8 p-5 rounded-2xl bg-gradient-to-br from-amber-500/10 via-[#0e111d] to-[#0b0d17] border border-amber-500/35 shadow-lg">
+              <div className="flex items-start gap-3">
+                <div className="w-9 h-9 rounded-xl bg-amber-500/20 border border-amber-500/35 flex items-center justify-center text-amber-300 shrink-0 mt-0.5">
+                  <Lightbulb className="w-4 h-4" />
+                </div>
+                <div className="space-y-1">
+                  <h3 className="text-sm sm:text-base font-bold text-amber-300">
+                    {loc.calloutTitle || labels.keyTakeawayDefault}
+                  </h3>
+                  {loc.calloutBody && (
+                    <p className="text-xs sm:text-sm text-slate-200 leading-relaxed whitespace-pre-line">
+                      {loc.calloutBody}
+                    </p>
+                  )}
+                </div>
+              </div>
+            </aside>
+          )}
+
+          {/* Optional External Reference / Source Link */}
+          {post.sourceUrl && (
+            <div className="mt-6 p-4 rounded-xl bg-[#0b0e18] border border-slate-800 flex flex-wrap items-center justify-between gap-3">
+              <div className="text-xs text-slate-400">
+                <span className="font-semibold text-slate-200">{labels.sourceLabel}:</span>{' '}
+                <span className="font-mono text-[11px] text-slate-400 break-all">{post.sourceUrl}</span>
+              </div>
+              <a
+                href={post.sourceUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-amber-500/15 border border-amber-500/30 text-amber-300 text-xs font-bold hover:bg-amber-500 hover:text-black transition shrink-0"
+              >
+                <span>{labels.readSource}</span>
+                <ExternalLink className="w-3.5 h-3.5" />
+              </a>
+            </div>
+          )}
 
           {/* Clickable SEO Tags */}
           <div className="mt-12 pt-6 border-t border-slate-800 flex flex-wrap items-center gap-2">
@@ -279,9 +382,8 @@ export default function BlogPostArticleView({
 
             <div className="space-y-3 text-center sm:text-left flex-1">
               <div>
-                <h3 className="text-xl font-bold text-white flex items-center justify-center sm:justify-start gap-2 notranslate" translate="no">
+                <h3 className="text-xl font-bold text-white notranslate" translate="no">
                   Atəş Balıyev
-                  <Sparkles className="w-4 h-4 text-amber-400" />
                 </h3>
                 <p className="text-xs text-amber-400 font-semibold uppercase tracking-wider notranslate" translate="no">
                   AI Developer • Atesh Studio & Prime Media Group

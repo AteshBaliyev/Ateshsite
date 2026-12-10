@@ -14,6 +14,8 @@ import {
   UploadedImageItem,
   StorageFolder,
   CountryAnalyticsItem,
+  AnalyticsPeriod,
+  DetailedAnalyticsResponse,
 } from '@/types';
 import {
   FileText,
@@ -43,6 +45,12 @@ import {
   Calendar,
   Globe,
   BarChart3,
+  Smartphone,
+  Monitor,
+  Tablet,
+  Lightbulb,
+  ChevronDown,
+  ChevronUp,
 } from 'lucide-react';
 import { YouTubeIcon } from '@/components/Icons';
 import AdminImageField from '@/components/AdminImageField';
@@ -60,6 +68,20 @@ interface AdminDashboardProps {
   initialImages: UploadedImageItem[];
   initialStorageHealth: StorageHealthStatus;
   initialCountries?: CountryAnalyticsItem[];
+  initialAnalytics?: DetailedAnalyticsResponse;
+}
+
+function getTodayBakuClient(): string {
+  try {
+    return new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'Asia/Baku',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    }).format(new Date());
+  } catch {
+    return new Date().toISOString().slice(0, 10);
+  }
 }
 
 function formatBytes(bytes: number): string {
@@ -79,6 +101,7 @@ export default function AdminDashboard({
   initialImages,
   initialStorageHealth,
   initialCountries = [],
+  initialAnalytics,
 }: AdminDashboardProps) {
   const router = useRouter();
   const mediaUploadRef = useRef<HTMLInputElement>(null);
@@ -93,6 +116,18 @@ export default function AdminDashboard({
   const [messages, setMessages] = useState<ContactMessage[]>(initialMessages);
   const [images, setImages] = useState<UploadedImageItem[]>(initialImages);
   const [countries, setCountries] = useState<CountryAnalyticsItem[]>(initialCountries);
+  const [analytics, setAnalytics] = useState<DetailedAnalyticsResponse | null>(
+    initialAnalytics || null
+  );
+  const [analyticsPeriod, setAnalyticsPeriod] = useState<AnalyticsPeriod>('week');
+  const [analyticsDay, setAnalyticsDay] = useState<string>(getTodayBakuClient);
+  const [analyticsRangeFrom, setAnalyticsRangeFrom] = useState<string>(
+    initialAnalytics?.fromDate || getTodayBakuClient()
+  );
+  const [analyticsRangeTo, setAnalyticsRangeTo] = useState<string>(
+    initialAnalytics?.toDate || getTodayBakuClient()
+  );
+  const [analyticsLoading, setAnalyticsLoading] = useState(false);
   const [unreadMessagesCount, setUnreadMessagesCount] = useState(0);
   const knownMessageIdsRef = useRef<Set<string>>(new Set(initialMessages.map((m) => m.id)));
 
@@ -101,6 +136,7 @@ export default function AdminDashboard({
 
   // Modal states
   const [postModalOpen, setPostModalOpen] = useState(false);
+  const [showOptionalPostFields, setShowOptionalPostFields] = useState(false);
   const [editingPost, setEditingPost] = useState<
     | (Partial<Omit<Post, 'tags'>> & {
         tags?: string[] | string;
@@ -158,11 +194,57 @@ export default function AdminDashboard({
     setTimeout(() => setNotice(null), 5000);
   }, []);
 
+  const buildAnalyticsUrl = useCallback(
+    (
+      period: AnalyticsPeriod = analyticsPeriod,
+      day: string = analyticsDay,
+      from: string = analyticsRangeFrom,
+      to: string = analyticsRangeTo
+    ) => {
+      const qs = new URLSearchParams({ period });
+      if (period === 'day' && day) qs.set('date', day);
+      if (period === 'range') {
+        if (from) qs.set('from', from);
+        if (to) qs.set('to', to);
+      }
+      return `/api/admin/analytics?${qs.toString()}`;
+    },
+    [analyticsPeriod, analyticsDay, analyticsRangeFrom, analyticsRangeTo]
+  );
+
+  const fetchAnalyticsReport = useCallback(
+    async (
+      period: AnalyticsPeriod = analyticsPeriod,
+      day: string = analyticsDay,
+      from: string = analyticsRangeFrom,
+      to: string = analyticsRangeTo
+    ) => {
+      setAnalyticsLoading(true);
+      try {
+        const res = await fetch(buildAnalyticsUrl(period, day, from, to), {
+          cache: 'no-store',
+        });
+        if (res.ok) {
+          const data = (await res.json()) as DetailedAnalyticsResponse;
+          setAnalytics(data);
+          if (Array.isArray(data?.countries)) {
+            setCountries(data.countries);
+          }
+        }
+      } catch {
+        // Ignore network error
+      } finally {
+        setAnalyticsLoading(false);
+      }
+    },
+    [buildAnalyticsUrl, analyticsPeriod, analyticsDay, analyticsRangeFrom, analyticsRangeTo]
+  );
+
   const syncLiveFeeds = useCallback(async () => {
     try {
       const [msgRes, analyticsRes] = await Promise.all([
         fetch('/api/admin/messages', { cache: 'no-store' }),
-        fetch('/api/admin/analytics', { cache: 'no-store' }),
+        fetch(buildAnalyticsUrl(), { cache: 'no-store' }),
       ]);
 
       if (msgRes.ok) {
@@ -184,7 +266,8 @@ export default function AdminDashboard({
       }
 
       if (analyticsRes.ok) {
-        const data = await analyticsRes.json();
+        const data = (await analyticsRes.json()) as DetailedAnalyticsResponse;
+        setAnalytics(data);
         if (Array.isArray(data?.countries)) {
           setCountries(data.countries);
         }
@@ -192,7 +275,7 @@ export default function AdminDashboard({
     } catch {
       // Silent background poll ignore
     }
-  }, [showNotice]);
+  }, [showNotice, buildAnalyticsUrl]);
 
   useEffect(() => {
     const interval = setInterval(() => {
@@ -226,7 +309,7 @@ export default function AdminDashboard({
           fetch('/api/admin/projects', { cache: 'no-store' }),
           fetch('/api/admin/videos', { cache: 'no-store' }),
           fetch('/api/admin/messages', { cache: 'no-store' }),
-          fetch('/api/admin/analytics', { cache: 'no-store' }),
+          fetch(buildAnalyticsUrl(), { cache: 'no-store' }),
         ]);
 
       if (statusRes.ok) {
@@ -248,7 +331,8 @@ export default function AdminDashboard({
         setMessages(latestMsgs);
       }
       if (analyticsRes.ok) {
-        const aData = await analyticsRes.json();
+        const aData = (await analyticsRes.json()) as DetailedAnalyticsResponse;
+        setAnalytics(aData);
         setCountries(aData.countries || []);
       }
 
@@ -907,12 +991,19 @@ export default function AdminDashboard({
                 onClick={() => {
                   setSlugManuallyEdited(false);
                   setPostPreviewMode(false);
+                  setShowOptionalPostFields(false);
                   setEditingPost({
                     title: '',
                     slug: '',
                     excerpt: '',
                     content: '',
                     coverImage: '',
+                    secondaryImage: '',
+                    secondaryImageCaption: '',
+                    secondaryImagePlacement: 'middle',
+                    calloutTitle: '',
+                    calloutBody: '',
+                    sourceUrl: '',
                     category: 'Süni İntellekt',
                     tags: ['AI', 'Automation'],
                     readTime: '5 dəqiqə',
@@ -974,6 +1065,12 @@ export default function AdminDashboard({
                             <Globe className="w-3 h-3" />
                             {langCount} dil
                           </span>
+                          {post.secondaryImage && (
+                            <span className="inline-flex items-center gap-1 text-[10px] sm:text-[11px] px-2 py-0.5 rounded-md bg-emerald-500/10 border border-emerald-500/25 text-emerald-300 font-semibold">
+                              <ImageIcon className="w-3 h-3" />
+                              2-ci Şəkil
+                            </span>
+                          )}
                           {post.youtubeUrl && (
                             <span className="inline-flex items-center gap-1 text-[10px] sm:text-[11px] px-2 py-0.5 rounded-md bg-red-500/10 border border-red-500/25 text-red-300 font-semibold">
                               <YouTubeIcon className="w-3 h-3" />
@@ -1023,9 +1120,19 @@ export default function AdminDashboard({
                         onClick={() => {
                           setSlugManuallyEdited(true);
                           setPostPreviewMode(false);
+                          setShowOptionalPostFields(
+                            Boolean(
+                              post.secondaryImage ||
+                                post.calloutBody ||
+                                post.calloutTitle ||
+                                post.sourceUrl ||
+                                post.youtubeUrl
+                            )
+                          );
                           setEditingPost({
                             ...post,
                             autoTranslate: true,
+                            secondaryImagePlacement: post.secondaryImagePlacement || 'middle',
                             youtubePlacement: post.youtubePlacement || 'end',
                             dateLocal: toBakuDatetimeLocal(post.createdAt),
                           });
@@ -1396,67 +1503,356 @@ export default function AdminDashboard({
           </div>
         )}
 
-        {/* TAB 6: COUNTRY ANALYTICS */}
+        {/* TAB 6: REAL DAILY / WEEKLY / ANY-DAY ANALYTICS */}
         {activeTab === 'analytics' && (
           <div className="space-y-5">
-            <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div>
                 <h2 className="text-base sm:text-lg font-bold text-white flex items-center gap-2">
                   <BarChart3 className="w-5 h-5 text-amber-400" />
-                  <span>Ölkələr üzrə Oxunma və Giriş Statistikası</span>
+                  <span>Real Ziyarətçi və Bloq Statistikası</span>
                 </h2>
                 <p className="text-[11px] text-slate-400 mt-0.5">
-                  Saytı və bloq yazılarını hansı ölkələrdən neçə nəfərin oxuduğunu real vaxtda izləyin.
+                  Günlük, həftəlik, istənilən seçilmiş gün və tarix aralığı üzrə tam real (Bakı vaxtı) statistika.
                 </p>
               </div>
               <button
                 type="button"
-                onClick={syncLiveFeeds}
-                className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-semibold text-slate-200 transition"
+                onClick={() => fetchAnalyticsReport()}
+                disabled={analyticsLoading}
+                className="flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-semibold text-slate-200 transition w-full sm:w-auto"
               >
-                <RefreshCw className="w-3.5 h-3.5" />
-                <span>Yenilə</span>
+                <RefreshCw className={`w-3.5 h-3.5 ${analyticsLoading ? 'animate-spin' : ''}`} />
+                <span>{analyticsLoading ? 'Yüklənir...' : 'Yenilə'}</span>
               </button>
             </div>
 
+            {/* Period & Any-Day Filter Controls */}
+            <div className="card-luxury p-3.5 sm:p-4 space-y-3">
+              <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+                {(
+                  [
+                    { id: 'today', label: 'Bu gün' },
+                    { id: 'yesterday', label: 'Dünən' },
+                    { id: 'week', label: 'Həftəlik (7 gün)' },
+                    { id: 'month', label: 'Aylıq (30 gün)' },
+                    { id: 'all', label: 'Bütün Günlər' },
+                  ] as const
+                ).map((item) => (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => {
+                      setAnalyticsPeriod(item.id);
+                      fetchAnalyticsReport(item.id, analyticsDay, analyticsRangeFrom, analyticsRangeTo);
+                    }}
+                    className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition ${
+                      analyticsPeriod === item.id
+                        ? 'bg-amber-500 text-black font-bold shadow'
+                        : 'bg-[#070910] border border-slate-800 text-slate-300 hover:border-amber-500/40'
+                    }`}
+                  >
+                    {item.label}
+                  </button>
+                ))}
+              </div>
+
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-3 pt-2 border-t border-slate-800/80">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="text-[11px] font-semibold text-slate-300">İstənilən günü seç:</span>
+                  <input
+                    type="date"
+                    value={analyticsDay}
+                    onChange={(e) => {
+                      const picked = e.target.value;
+                      setAnalyticsDay(picked);
+                      if (picked) {
+                        setAnalyticsPeriod('day');
+                        fetchAnalyticsReport('day', picked, analyticsRangeFrom, analyticsRangeTo);
+                      }
+                    }}
+                    className="px-2.5 py-1.5 rounded-lg bg-[#090b14] border border-slate-700 text-white text-xs font-mono"
+                  />
+                  {analyticsPeriod === 'day' && (
+                    <span className="text-[11px] px-2 py-0.5 rounded bg-amber-500/15 text-amber-300 font-mono">
+                      Seçili gün: {analyticsDay}
+                    </span>
+                  )}
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="text-[11px] font-semibold text-slate-300">Tarix aralığı:</span>
+                  <input
+                    type="date"
+                    value={analyticsRangeFrom}
+                    onChange={(e) => setAnalyticsRangeFrom(e.target.value)}
+                    className="px-2 py-1 rounded-lg bg-[#090b14] border border-slate-700 text-white text-xs font-mono"
+                  />
+                  <span className="text-xs text-slate-500">—</span>
+                  <input
+                    type="date"
+                    value={analyticsRangeTo}
+                    onChange={(e) => setAnalyticsRangeTo(e.target.value)}
+                    className="px-2 py-1 rounded-lg bg-[#090b14] border border-slate-700 text-white text-xs font-mono"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setAnalyticsPeriod('range');
+                      fetchAnalyticsReport('range', analyticsDay, analyticsRangeFrom, analyticsRangeTo);
+                    }}
+                    className={`px-3 py-1.5 rounded-lg text-xs font-bold transition ${
+                      analyticsPeriod === 'range'
+                        ? 'bg-amber-500 text-black'
+                        : 'bg-slate-800 text-slate-200 hover:bg-slate-700'
+                    }`}
+                  >
+                    Göstər
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            {analytics && !analytics.adminSdkActive && (
+              <div className="p-3 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-200 text-xs flex items-start gap-2.5">
+                <AlertTriangle className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
+                <span>
+                  Qeyd: Cloud Firestore Admin açarı (`FIREBASE_SERVICE_ACCOUNT_KEY`) aktiv olmadığı üçün canlı serverless mühitdə günlük statistika yalnız mövcud konteyner yaddaşında saxlanılır. Tam qalıcı tarixçə üçün Admin SDK açarını Vercel ENV-ə əlavə edin.
+                </span>
+              </div>
+            )}
+
             {(() => {
-              const totalVisitors = countries.reduce((acc, c) => acc + c.visitors, 0);
-              const totalReads = countries.reduce((acc, c) => acc + c.articleReads, 0);
-              const totalEvents = Math.max(1, totalVisitors + totalReads);
+              const summary = analytics?.summary || {
+                visitors: countries.reduce((acc, c) => acc + c.visitors, 0),
+                articleReads: countries.reduce((acc, c) => acc + c.articleReads, 0),
+                totalEvents: 0,
+                activeCountries: countries.length,
+                avgDailyVisitors: 0,
+              };
+              const series = analytics?.dailySeries || [];
+              const maxDayVal = Math.max(
+                1,
+                ...series.map((d) => Math.max(d.visitors, d.articleReads, d.visitors + d.articleReads))
+              );
+              const activeCountriesList = analytics?.countries || countries;
+              const topPosts = analytics?.topPosts || [];
+              const devices = analytics?.devices || { mobile: 0, desktop: 0, tablet: 0 };
+              const sources = analytics?.sources || {
+                direct: 0,
+                search: 0,
+                ai: 0,
+                social: 0,
+                referral: 0,
+              };
+              const localesEntries = Object.entries(analytics?.locales || {}).sort(
+                (a, b) => b[1] - a[1]
+              );
+              const totalCountryEvents = Math.max(
+                1,
+                activeCountriesList.reduce((acc, c) => acc + c.visitors + c.articleReads, 0)
+              );
 
               return (
                 <>
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4">
+                  {/* Real KPI Cards */}
+                  <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
                     <div className="card-luxury p-4">
-                      <span className="text-xs text-slate-400">Ümumi Ziyarətçi (Sayt)</span>
+                      <span className="text-[11px] text-slate-400">
+                        Sayt Ziyarətçiləri ({analytics?.fromDate || '—'} → {analytics?.toDate || '—'})
+                      </span>
                       <div className="text-2xl font-black text-white mt-1">
-                        {totalVisitors.toLocaleString()}
+                        {summary.visitors.toLocaleString()}
                       </div>
                     </div>
                     <div className="card-luxury p-4">
-                      <span className="text-xs text-slate-400">Ümumi Bloq Oxunuşu</span>
+                      <span className="text-[11px] text-slate-400">Bloq Məqalə Oxunuşu</span>
                       <div className="text-2xl font-black text-amber-400 mt-1">
-                        {totalReads.toLocaleString()}
+                        {summary.articleReads.toLocaleString()}
                       </div>
                     </div>
                     <div className="card-luxury p-4">
-                      <span className="text-xs text-slate-400">Əhatə Olunan Ölkələr</span>
+                      <span className="text-[11px] text-slate-400">Aktiv Ölkələr</span>
                       <div className="text-2xl font-black text-purple-300 mt-1">
-                        {countries.length}
+                        {summary.activeCountries}
+                      </div>
+                    </div>
+                    <div className="card-luxury p-4">
+                      <span className="text-[11px] text-slate-400">Günlük Orta Ziyarət</span>
+                      <div className="text-2xl font-black text-emerald-400 mt-1">
+                        {summary.avgDailyVisitors}
                       </div>
                     </div>
                   </div>
 
-                  {countries.length === 0 ? (
-                    <div className="card-luxury p-8 text-center text-slate-400 text-sm">
-                      Hələ ölkə statistikası qeydə alınmayıb. Ziyarətçilər daxil olduqca avtomatik burada toplanacaq.
+                  {/* Daily Visual Timeline Bar Chart */}
+                  {series.length > 0 && (
+                    <div className="card-luxury p-4 sm:p-5 space-y-4">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <h3 className="text-sm font-bold text-white">
+                          Günlük Dinamika ({series.length} gün)
+                        </h3>
+                        <div className="flex items-center gap-4 text-[11px] text-slate-300">
+                          <span className="flex items-center gap-1.5">
+                            <span className="w-2.5 h-2.5 rounded-sm bg-sky-400 inline-block" />
+                            Sayta giriş
+                          </span>
+                          <span className="flex items-center gap-1.5">
+                            <span className="w-2.5 h-2.5 rounded-sm bg-amber-400 inline-block" />
+                            Bloq oxunuşu
+                          </span>
+                        </div>
+                      </div>
+
+                      <div className="overflow-x-auto pb-2">
+                        <div className="flex items-end gap-2 min-w-max h-44 px-1 pt-6 border-b border-slate-800">
+                          {series.map((point) => {
+                            const visitPct = Math.round((point.visitors / maxDayVal) * 100);
+                            const readPct = Math.round((point.articleReads / maxDayVal) * 100);
+                            const totalPt = point.visitors + point.articleReads;
+                            return (
+                              <div
+                                key={point.date}
+                                className="flex flex-col items-center gap-1.5 min-w-[44px] group"
+                                title={`${point.date}: ${point.visitors} ziyarət, ${point.articleReads} oxunuş`}
+                              >
+                                <span className="text-[10px] font-mono text-slate-400 group-hover:text-white">
+                                  {totalPt}
+                                </span>
+                                <div className="flex items-end gap-1 h-28 w-8 justify-center">
+                                  <div
+                                    className="w-3 rounded-t bg-sky-400/90 transition-all"
+                                    style={{ height: `${point.visitors > 0 ? Math.max(8, visitPct) : 2}%` }}
+                                  />
+                                  <div
+                                    className="w-3 rounded-t bg-amber-400/95 transition-all"
+                                    style={{ height: `${point.articleReads > 0 ? Math.max(8, readPct) : 2}%` }}
+                                  />
+                                </div>
+                                <span className="text-[10px] font-mono text-slate-500">
+                                  {point.date.slice(5)}
+                                </span>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      </div>
                     </div>
-                  ) : (
+                  )}
+
+                  {/* Grid: Top Articles + Devices + Sources + Locales */}
+                  <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                    {/* Top Read Articles for Selected Period */}
                     <div className="card-luxury p-4 sm:p-5 space-y-3">
-                      {countries.map((item) => {
+                      <h3 className="text-sm font-bold text-white flex items-center gap-2">
+                        <FileText className="w-4 h-4 text-amber-400" />
+                        <span>Seçili Dövr üzrə Ən Çox Oxunan Yazılar</span>
+                      </h3>
+                      {topPosts.length === 0 ? (
+                        <p className="text-xs text-slate-400 py-4">
+                          Bu tarix aralığında hələ bloq oxunuşu qeydə alınmayıb.
+                        </p>
+                      ) : (
+                        <div className="space-y-2">
+                          {topPosts.map((tp, idx) => (
+                            <div
+                              key={tp.postId}
+                              className="p-2.5 rounded-lg bg-[#070910] border border-slate-800/80 flex items-center justify-between gap-3"
+                            >
+                              <div className="min-w-0 flex items-center gap-2">
+                                <span className="text-xs font-mono text-amber-400 font-bold w-5 shrink-0">
+                                  #{idx + 1}
+                                </span>
+                                <span className="text-xs text-slate-200 truncate font-medium">
+                                  {tp.title}
+                                </span>
+                              </div>
+                              <span className="text-xs font-bold text-amber-300 shrink-0 px-2 py-0.5 rounded bg-amber-500/10 border border-amber-500/20">
+                                {tp.reads} oxuma
+                              </span>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+
+                    {/* Devices, Sources & Languages */}
+                    <div className="card-luxury p-4 sm:p-5 space-y-4">
+                      <div>
+                        <h3 className="text-sm font-bold text-white mb-2.5">Cihaz Bölgüsü</h3>
+                        <div className="grid grid-cols-3 gap-2 text-xs">
+                          <div className="p-2.5 rounded-lg bg-[#070910] border border-slate-800 text-center">
+                            <Smartphone className="w-4 h-4 text-sky-400 mx-auto mb-1" />
+                            <div className="font-bold text-white">{devices.mobile}</div>
+                            <div className="text-[10px] text-slate-400">Mobil</div>
+                          </div>
+                          <div className="p-2.5 rounded-lg bg-[#070910] border border-slate-800 text-center">
+                            <Monitor className="w-4 h-4 text-amber-400 mx-auto mb-1" />
+                            <div className="font-bold text-white">{devices.desktop}</div>
+                            <div className="text-[10px] text-slate-400">Kompüter</div>
+                          </div>
+                          <div className="p-2.5 rounded-lg bg-[#070910] border border-slate-800 text-center">
+                            <Tablet className="w-4 h-4 text-purple-400 mx-auto mb-1" />
+                            <div className="font-bold text-white">{devices.tablet}</div>
+                            <div className="text-[10px] text-slate-400">Planşet</div>
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="pt-2 border-t border-slate-800/80">
+                        <h3 className="text-sm font-bold text-white mb-2">Trafik Mənbələri</h3>
+                        <div className="grid grid-cols-2 sm:grid-cols-5 gap-2 text-xs">
+                          {[
+                            { label: 'Birbaşa', val: sources.direct },
+                            { label: 'Google/Axtarış', val: sources.search },
+                            { label: 'AI (ChatGPT/Perplexity)', val: sources.ai },
+                            { label: 'Sosial (WA/TG/IG)', val: sources.social },
+                            { label: 'Digər', val: sources.referral },
+                          ].map((s) => (
+                            <div
+                              key={s.label}
+                              className="p-2 rounded-lg bg-[#070910] border border-slate-800 text-center"
+                            >
+                              <div className="font-bold text-white text-sm">{s.val}</div>
+                              <div className="text-[10px] text-slate-400 truncate">{s.label}</div>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+
+                      {localesEntries.length > 0 && (
+                        <div className="pt-2 border-t border-slate-800/80">
+                          <h3 className="text-xs font-bold text-slate-300 mb-2">Oxunma Dilləri</h3>
+                          <div className="flex flex-wrap gap-1.5">
+                            {localesEntries.map(([locCode, cnt]) => (
+                              <span
+                                key={locCode}
+                                className="text-[11px] px-2.5 py-1 rounded-lg bg-[#070910] border border-slate-800 text-slate-200 font-mono"
+                              >
+                                {locCode.toUpperCase()}: <strong className="text-amber-400">{cnt}</strong>
+                              </span>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Country Breakdown */}
+                  <div className="card-luxury p-4 sm:p-5 space-y-3">
+                    <h3 className="text-sm font-bold text-white flex items-center gap-2">
+                      <Globe className="w-4 h-4 text-purple-400" />
+                      <span>Ölkələr üzrə Sıralama (Seçili Dövr)</span>
+                    </h3>
+                    {activeCountriesList.length === 0 ? (
+                      <p className="text-xs text-slate-400 py-4">
+                        Seçili tarix aralığında hələ ölkə statistikası qeydə alınmayıb.
+                      </p>
+                    ) : (
+                      activeCountriesList.map((item) => {
                         const meta = getCountryMeta(item.code);
                         const sum = item.visitors + item.articleReads;
-                        const pct = Math.min(100, Math.round((sum / totalEvents) * 100));
+                        const pct = Math.min(100, Math.round((sum / totalCountryEvents) * 100));
                         return (
                           <div
                             key={item.code}
@@ -1479,9 +1875,7 @@ export default function AdminDashboard({
                                 <span className="text-amber-300">
                                   Bloq oxunuşu: <strong>{item.articleReads}</strong>
                                 </span>
-                                <span className="text-[11px] text-slate-400 font-mono">
-                                  {pct}%
-                                </span>
+                                <span className="text-[11px] text-slate-400 font-mono">{pct}%</span>
                               </div>
                             </div>
                             <div className="w-full h-1.5 rounded-full bg-slate-800 overflow-hidden">
@@ -1492,7 +1886,30 @@ export default function AdminDashboard({
                             </div>
                           </div>
                         );
-                      })}
+                      })
+                    )}
+                  </div>
+
+                  {/* Cumulative Legacy Totals (if any recorded prior to daily bucketing) */}
+                  {analytics?.legacyCountries && analytics.legacyCountries.length > 0 && (
+                    <div className="card-luxury p-4 space-y-2">
+                      <h4 className="text-xs font-bold text-slate-400 uppercase tracking-wider">
+                        Ümumi Tarixi Cəm (Bütün Dövr — Ölkələr üzrə)
+                      </h4>
+                      <div className="flex flex-wrap gap-2">
+                        {analytics.legacyCountries.map((lc) => {
+                          const meta = getCountryMeta(lc.code);
+                          return (
+                            <span
+                              key={`legacy-${lc.code}`}
+                              className="text-xs px-2.5 py-1 rounded-lg bg-[#070910] border border-slate-800 text-slate-300"
+                            >
+                              {meta.flag} {meta.name}: <strong>{lc.visitors}</strong> giriş •{' '}
+                              <span className="text-amber-400">{lc.articleReads}</span> oxuma
+                            </span>
+                          );
+                        })}
+                      </div>
                     </div>
                   )}
                 </>
@@ -1797,53 +2214,185 @@ export default function AdminDashboard({
                 )}
               </div>
 
-              <div className="p-3.5 rounded-xl bg-[#070910] border border-red-500/20 space-y-3">
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <div>
-                    <label className="block text-xs font-semibold text-slate-300 mb-1">
-                      YouTube Video Linki (Yalnız Azərbaycanda görünəcək — istəyə bağlı)
-                    </label>
-                    <input
-                      type="text"
-                      value={editingPost.youtubeUrl || ''}
-                      onChange={(e) => setEditingPost({ ...editingPost, youtubeUrl: e.target.value })}
-                      placeholder="https://youtube.com/watch?v=... və ya youtu.be/..."
-                      className="w-full px-3 py-2 rounded-lg bg-[#090b14] border border-slate-700 text-white text-sm font-mono"
-                    />
+              <div className="rounded-xl bg-[#070910] border border-amber-500/25 overflow-hidden">
+                <button
+                  type="button"
+                  onClick={() => setShowOptionalPostFields((prev) => !prev)}
+                  className="w-full px-3.5 py-3 flex items-center justify-between text-left hover:bg-slate-900/40 transition"
+                >
+                  <div className="flex items-center gap-2">
+                    <Lightbulb className="w-4 h-4 text-amber-400" />
+                    <div>
+                      <span className="text-xs font-bold text-white block">
+                        İstəyə Bağlı Əlavə Funksiyalar (Məcburi Deyil)
+                      </span>
+                      <span className="text-[10px] text-slate-400">
+                        Yazının ortasına 2-ci şəkil, xüsusi qeyd qutusu, mənbə linki və AZ-only YouTube videosu
+                      </span>
+                    </div>
                   </div>
-                  <div>
-                    <label className="block text-xs font-semibold text-slate-300 mb-1">
-                      Videonun Məqalədəki Yeri
-                    </label>
-                    <select
-                      value={editingPost.youtubePlacement || 'end'}
-                      onChange={(e) =>
-                        setEditingPost({
-                          ...editingPost,
-                          youtubePlacement: e.target.value === 'middle' ? 'middle' : 'end',
-                        })
-                      }
-                      className="w-full px-3 py-2 rounded-lg bg-[#090b14] border border-slate-700 text-white text-sm"
-                    >
-                      <option value="end">Yazının sonunda tövsiyə et</option>
-                      <option value="middle">Yazının ortasında göstər</option>
-                    </select>
-                  </div>
-                </div>
+                  {showOptionalPostFields ? (
+                    <ChevronUp className="w-4 h-4 text-slate-400 shrink-0" />
+                  ) : (
+                    <ChevronDown className="w-4 h-4 text-slate-400 shrink-0" />
+                  )}
+                </button>
 
-                <label className="flex items-start gap-2.5 text-xs text-slate-300 cursor-pointer select-none pt-1">
-                  <input
-                    type="checkbox"
-                    checked={editingPost.autoTranslate !== false}
-                    onChange={(e) =>
-                      setEditingPost({ ...editingPost, autoTranslate: e.target.checked })
-                    }
-                    className="mt-0.5 rounded border-slate-600 bg-[#090b14] text-amber-500 focus:ring-amber-500"
-                  />
-                  <span>
-                    Yadda saxlayanda məqaləni avtomatik 10 dilə tərcümə et (hər dilə uyğun URL slug və SEO ilə birlikdə)
-                  </span>
-                </label>
+                {showOptionalPostFields && (
+                  <div className="p-3.5 pt-2 border-t border-slate-800/80 space-y-4">
+                    {/* Optional 2nd Image */}
+                    <div className="space-y-3 p-3 rounded-xl bg-[#0a0d17] border border-emerald-500/20">
+                      <AdminImageField
+                        label="2-ci Şəkil (Yazının ortası üçün — İstəyə bağlı)"
+                        value={editingPost.secondaryImage || ''}
+                        folder="posts"
+                        existingImages={images}
+                        onChange={(url) =>
+                          setEditingPost({ ...editingPost, secondaryImage: url })
+                        }
+                        onUploaded={(item) => setImages((prev) => [item, ...prev])}
+                      />
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div>
+                          <label className="block text-xs font-semibold text-slate-300 mb-1">
+                            2-ci Şəkil Açıqlaması (Caption — istəyə bağlı)
+                          </label>
+                          <input
+                            type="text"
+                            value={editingPost.secondaryImageCaption || ''}
+                            onChange={(e) =>
+                              setEditingPost({
+                                ...editingPost,
+                                secondaryImageCaption: e.target.value,
+                              })
+                            }
+                            placeholder="Məs: Sistem arxitekturası sxemi"
+                            className="w-full px-3 py-2 rounded-lg bg-[#090b14] border border-slate-700 text-white text-sm"
+                          />
+                        </div>
+                        <div>
+                          <label className="block text-xs font-semibold text-slate-300 mb-1">
+                            2-ci Şəklin Məqalədəki Yeri
+                          </label>
+                          <select
+                            value={editingPost.secondaryImagePlacement || 'middle'}
+                            onChange={(e) =>
+                              setEditingPost({
+                                ...editingPost,
+                                secondaryImagePlacement:
+                                  e.target.value === 'end' ? 'end' : 'middle',
+                              })
+                            }
+                            className="w-full px-3 py-2 rounded-lg bg-[#090b14] border border-slate-700 text-white text-sm"
+                          >
+                            <option value="middle">Yazının ortasında göstər</option>
+                            <option value="end">Yazının sonunda göstər</option>
+                          </select>
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Optional Callout / Key Takeaway Note */}
+                    <div className="p-3 rounded-xl bg-[#0a0d17] border border-amber-500/20 space-y-2.5">
+                      <div>
+                        <label className="block text-xs font-semibold text-slate-300 mb-1">
+                          Vurğulanan Qeyd / Əsas Nəticə Başlığı (İstəyə bağlı)
+                        </label>
+                        <input
+                          type="text"
+                          value={editingPost.calloutTitle || ''}
+                          onChange={(e) =>
+                            setEditingPost({ ...editingPost, calloutTitle: e.target.value })
+                          }
+                          placeholder="Məs: Müəllif Qeydi / Əsas Nəticə"
+                          className="w-full px-3 py-2 rounded-lg bg-[#090b14] border border-slate-700 text-white text-sm"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-xs font-semibold text-slate-300 mb-1">
+                          Vurğulanan Qeyd Mətni (İstəyə bağlı)
+                        </label>
+                        <textarea
+                          rows={2}
+                          value={editingPost.calloutBody || ''}
+                          onChange={(e) =>
+                            setEditingPost({ ...editingPost, calloutBody: e.target.value })
+                          }
+                          placeholder="Oxucular üçün xüsusi xülasə və ya vacib ipucu..."
+                          className="w-full px-3 py-2 rounded-lg bg-[#090b14] border border-slate-700 text-white text-sm"
+                        />
+                      </div>
+                    </div>
+
+                    {/* Optional Source URL */}
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-300 mb-1">
+                        Mənbə / Xarici İstinad Linki (İstəyə bağlı)
+                      </label>
+                      <input
+                        type="text"
+                        value={editingPost.sourceUrl || ''}
+                        onChange={(e) =>
+                          setEditingPost({ ...editingPost, sourceUrl: e.target.value })
+                        }
+                        placeholder="https://..."
+                        className="w-full px-3 py-2 rounded-lg bg-[#090b14] border border-slate-700 text-white text-sm font-mono"
+                      />
+                    </div>
+
+                    {/* Optional AZ-only YouTube Video */}
+                    <div className="p-3 rounded-xl bg-[#0a0d17] border border-red-500/20 grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <div>
+                        <label className="block text-xs font-semibold text-slate-300 mb-1">
+                          YouTube Video Linki (Yalnız Azərbaycanda görünəcək — istəyə bağlı)
+                        </label>
+                        <input
+                          type="text"
+                          value={editingPost.youtubeUrl || ''}
+                          onChange={(e) =>
+                            setEditingPost({ ...editingPost, youtubeUrl: e.target.value })
+                          }
+                          placeholder="https://youtube.com/watch?v=... və ya youtu.be/..."
+                          className="w-full px-3 py-2 rounded-lg bg-[#090b14] border border-slate-700 text-white text-sm font-mono"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-xs font-semibold text-slate-300 mb-1">
+                          Videonun Məqalədəki Yeri
+                        </label>
+                        <select
+                          value={editingPost.youtubePlacement || 'end'}
+                          onChange={(e) =>
+                            setEditingPost({
+                              ...editingPost,
+                              youtubePlacement: e.target.value === 'middle' ? 'middle' : 'end',
+                            })
+                          }
+                          className="w-full px-3 py-2 rounded-lg bg-[#090b14] border border-slate-700 text-white text-sm"
+                        >
+                          <option value="end">Yazının sonunda tövsiyə et</option>
+                          <option value="middle">Yazının ortasında göstər</option>
+                        </select>
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                <div className="px-3.5 py-2.5 border-t border-slate-800/80 bg-[#080a12]">
+                  <label className="flex items-start gap-2.5 text-xs text-slate-300 cursor-pointer select-none">
+                    <input
+                      type="checkbox"
+                      checked={editingPost.autoTranslate !== false}
+                      onChange={(e) =>
+                        setEditingPost({ ...editingPost, autoTranslate: e.target.checked })
+                      }
+                      className="mt-0.5 rounded border-slate-600 bg-[#090b14] text-amber-500 focus:ring-amber-500"
+                    />
+                    <span>
+                      Yadda saxlayanda məqaləni avtomatik 10 dilə tərcümə et (hər dilə uyğun URL slug və SEO ilə birlikdə)
+                    </span>
+                  </label>
+                </div>
               </div>
 
               <div className="flex items-center justify-end gap-3 pt-3">

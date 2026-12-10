@@ -5,9 +5,10 @@ import { Trophy, Award, MessageSquare, Send, ArrowRight, Bot, Cpu, Layers, Newsp
 import { InstagramIcon } from '@/components/Icons';
 import TypewriterHeadline from '@/components/TypewriterHeadline';
 import { useLanguage } from '@/context/LanguageContext';
+import { localizeRoute } from '@/lib/i18n/page-labels';
 
 export default function Hero() {
-  const { t } = useLanguage();
+  const { t, locale } = useLanguage();
 
   return (
     <section aria-label="Hero Section" className="relative pt-12 pb-16 sm:pt-20 sm:pb-24 overflow-hidden">
@@ -49,7 +50,7 @@ export default function Hero() {
             <div className="flex flex-col sm:flex-row items-center justify-center gap-3 w-full sm:w-auto">
               {/* Atesh Studio CTA */}
               <Link
-                href="/#atesh-studio"
+                href={localizeRoute(locale, '/atesh-studio')}
                 prefetch={true}
                 className="w-full sm:w-auto flex items-center justify-center gap-2 px-6 py-3.5 rounded-xl font-bold text-sm text-black bg-gradient-to-r from-amber-400 via-yellow-400 to-amber-500 shadow-[0_4px_22px_rgba(212,175,55,0.4)] hover:shadow-[0_6px_30px_rgba(212,175,55,0.6)] hover:-translate-y-0.5 active:scale-95 transition-all"
               >
@@ -59,7 +60,7 @@ export default function Hero() {
 
               {/* View Projects CTA */}
               <Link
-                href="/#layiheler"
+                href={localizeRoute(locale, '/layiheler')}
                 prefetch={true}
                 className="w-full sm:w-auto flex items-center justify-center gap-2 px-6 py-3.5 rounded-xl font-semibold text-sm text-slate-200 bg-[#0e111d] border border-slate-700/80 hover:border-amber-400/50 hover:text-white hover:-translate-y-0.5 active:scale-95 transition-all shadow-sm"
               >
