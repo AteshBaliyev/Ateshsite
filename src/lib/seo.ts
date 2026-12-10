@@ -1,4 +1,6 @@
 import { Post, Project } from '@/types';
+import { getLocalizedPostFields } from '@/lib/blog-translator';
+import { LOCALE_OPTION_MAP, type Locale } from '@/lib/i18n/config';
 
 export const SITE_CONFIG = {
   name: 'Atəş Balıyev (Atesh Baliyev) | Atesh Studio & AI Developer',
@@ -275,10 +277,17 @@ export function toAbsoluteUrl(url?: string | null): string {
   return trimmed.startsWith('/') ? `${base}${trimmed}` : `${base}/${trimmed}`;
 }
 
-export function generateArticleJsonLd(post: Post) {
-  const articleUrl = `${SITE_CONFIG.url}/bloq/${post.slug}`;
+export function generateArticleJsonLd(post: Post, locale: Locale = 'az') {
+  const loc = getLocalizedPostFields(post, locale);
+  const articleUrl =
+    locale === 'az'
+      ? `${SITE_CONFIG.url}/bloq/${loc.slug}`
+      : `${SITE_CONFIG.url}/${locale}/bloq/${loc.slug}`;
+  const blogIndexUrl =
+    locale === 'az' ? `${SITE_CONFIG.url}/bloq` : `${SITE_CONFIG.url}/${locale}/bloq`;
   const absoluteCoverImage = toAbsoluteUrl(post.coverImage);
-  const wordCount = post.content ? post.content.trim().split(/\s+/).length : 0;
+  const wordCount = loc.content ? loc.content.trim().split(/\s+/).length : 0;
+  const bcp47 = LOCALE_OPTION_MAP[locale]?.bcp47 || 'az';
 
   return {
     '@context': 'https://schema.org',
@@ -286,19 +295,19 @@ export function generateArticleJsonLd(post: Post) {
       {
         '@type': 'BlogPosting',
         '@id': `${articleUrl}#article`,
-        headline: post.title,
-        name: post.title,
-        description: post.excerpt,
-        articleBody: post.content,
+        headline: loc.title,
+        name: loc.title,
+        description: loc.excerpt,
+        articleBody: loc.content,
         wordCount,
-        articleSection: post.category,
-        inLanguage: 'az',
+        articleSection: loc.category,
+        inLanguage: bcp47,
         isAccessibleForFree: true,
         image: {
           '@type': 'ImageObject',
           url: absoluteCoverImage,
           contentUrl: absoluteCoverImage,
-          caption: `${post.title} — Atəş Balıyev (Atesh Studio)`,
+          caption: `${loc.title} — Atəş Balıyev (Atesh Studio)`,
         },
         datePublished: post.createdAt,
         dateModified: post.updatedAt || post.createdAt,
@@ -321,8 +330,8 @@ export function generateArticleJsonLd(post: Post) {
           '@type': 'WebPage',
           '@id': articleUrl,
         },
-        keywords: post.tags.join(', '),
-        about: post.tags.map((tag) => ({
+        keywords: loc.tags.join(', '),
+        about: loc.tags.map((tag) => ({
           '@type': 'Thing',
           name: tag,
           url: `${SITE_CONFIG.url}/bloq/etiket/${slugifyTag(tag)}`,
@@ -335,19 +344,19 @@ export function generateArticleJsonLd(post: Post) {
           {
             '@type': 'ListItem',
             position: 1,
-            name: 'Ana Səhifə',
+            name: 'Home',
             item: SITE_CONFIG.url,
           },
           {
             '@type': 'ListItem',
             position: 2,
-            name: 'Atəş Bloq',
-            item: `${SITE_CONFIG.url}/bloq`,
+            name: 'Atesh Blog',
+            item: blogIndexUrl,
           },
           {
             '@type': 'ListItem',
             position: 3,
-            name: post.title,
+            name: loc.title,
             item: articleUrl,
           },
         ],
@@ -356,7 +365,13 @@ export function generateArticleJsonLd(post: Post) {
   };
 }
 
-export function generateBlogCollectionJsonLd(posts: Post[], pageUrl = `${SITE_CONFIG.url}/bloq`, title = 'Atəş Bloq — Məqalələr və Texnologiya') {
+export function generateBlogCollectionJsonLd(
+  posts: Post[],
+  pageUrl = `${SITE_CONFIG.url}/bloq`,
+  title = 'Atəş Bloq — Məqalələr və Texnologiya',
+  locale: Locale = 'az'
+) {
+  const bcp47 = LOCALE_OPTION_MAP[locale]?.bcp47 || 'az';
   return {
     '@context': 'https://schema.org',
     '@type': 'Blog',
@@ -365,7 +380,7 @@ export function generateBlogCollectionJsonLd(posts: Post[], pageUrl = `${SITE_CO
     name: title,
     description:
       'Atəş Balıyevdən süni intellekt, mobil tətbiqlər, Vibe Coding, n8n avtomatlaşdırma və AI SEO haqqında məqalələr.',
-    inLanguage: ['az', 'en', 'ru'],
+    inLanguage: bcp47,
     author: {
       '@type': 'Person',
       '@id': `${SITE_CONFIG.url}/#person`,
@@ -377,20 +392,28 @@ export function generateBlogCollectionJsonLd(posts: Post[], pageUrl = `${SITE_CO
       '@id': `${SITE_CONFIG.url}/#atesh-studio`,
       name: 'Atesh Studio',
     },
-    blogPost: posts.map((post) => ({
-      '@type': 'BlogPosting',
-      headline: post.title,
-      url: `${SITE_CONFIG.url}/bloq/${post.slug}`,
-      datePublished: post.createdAt,
-      dateModified: post.updatedAt || post.createdAt,
-      image: toAbsoluteUrl(post.coverImage),
-      keywords: post.tags.join(', '),
-      description: post.excerpt,
-      author: {
-        '@type': 'Person',
-        name: 'Atəş Balıyev',
-      },
-    })),
+    blogPost: posts.map((post) => {
+      const loc = getLocalizedPostFields(post, locale);
+      const url =
+        locale === 'az'
+          ? `${SITE_CONFIG.url}/bloq/${loc.slug}`
+          : `${SITE_CONFIG.url}/${locale}/bloq/${loc.slug}`;
+      return {
+        '@type': 'BlogPosting',
+        headline: loc.title,
+        url,
+        inLanguage: bcp47,
+        datePublished: post.createdAt,
+        dateModified: post.updatedAt || post.createdAt,
+        image: toAbsoluteUrl(post.coverImage),
+        keywords: loc.tags.join(', '),
+        description: loc.excerpt,
+        author: {
+          '@type': 'Person',
+          name: 'Atəş Balıyev',
+        },
+      };
+    }),
   };
 }
 

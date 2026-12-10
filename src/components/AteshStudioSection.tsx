@@ -15,45 +15,25 @@ import {
   Send,
 } from 'lucide-react';
 import { useLanguage } from '@/context/LanguageContext';
+import type { Locale } from '@/lib/i18n/config';
+
+type LocalizedString = Partial<Record<Locale, string>> & { en: string; az: string; ru: string };
+type LocalizedStringList = Partial<Record<Locale, string[]>> & { en: string[]; az: string[]; ru: string[] };
 
 interface StudioApp {
   id: string;
   name: string;
-  tagline: {
-    en: string;
-    az: string;
-    ru: string;
-  };
-  category: {
-    en: string;
-    az: string;
-    ru: string;
-  };
+  tagline: LocalizedString;
+  category: LocalizedString;
   iconType: 'social' | 'ecommerce' | 'campus' | 'arcade' | 'game';
   techStack: string[];
-  status: {
-    en: string;
-    az: string;
-    ru: string;
-  };
+  status: LocalizedString;
   statusBadgeColor: string;
-  features: {
-    en: string[];
-    az: string[];
-    ru: string[];
-  };
-  complianceBadge?: {
-    en: string;
-    az: string;
-    ru: string;
-  };
+  features: LocalizedStringList;
+  complianceBadge?: LocalizedString;
   playStoreReady: boolean;
   liveUrl?: string;
-  liveLabel?: {
-    en: string;
-    az: string;
-    ru: string;
-  };
+  liveLabel?: LocalizedString;
 }
 
 const STUDIO_APPS: StudioApp[] = [

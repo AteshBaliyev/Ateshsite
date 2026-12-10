@@ -16,17 +16,17 @@ export default function PostShareButton({
   title,
   compact = false,
 }: PostShareButtonProps) {
-  const { locale } = useLanguage();
+  const { locale, t } = useLanguage();
   const [copied, setCopied] = useState(false);
 
-  const articleUrl = `${SITE_CONFIG.url}/bloq/${slug}`;
+  const articleUrl =
+    locale === 'az'
+      ? `${SITE_CONFIG.url}/bloq/${slug}`
+      : `${SITE_CONFIG.url}/${locale}/bloq/${slug}`;
 
-  const copyLabel =
-    locale === 'en' ? 'Copy Link' : locale === 'ru' ? 'Копировать' : 'Linki Kopyala';
-  const copiedLabel =
-    locale === 'en' ? 'Copied' : locale === 'ru' ? 'Скопировано' : 'Kopyalandı';
-  const shareLabel =
-    locale === 'en' ? 'Share' : locale === 'ru' ? 'Поделиться' : 'Paylaş';
+  const copyLabel = t.blog.copyLink;
+  const copiedLabel = t.blog.copied;
+  const shareLabel = t.blog.share;
 
   const handleCopy = async (e: React.MouseEvent) => {
     e.preventDefault();

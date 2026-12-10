@@ -2,12 +2,13 @@ import { NextResponse } from 'next/server';
 import fs from 'fs';
 import path from 'path';
 import { getAllPosts, getAllProjects } from '@/lib/db';
-import { SITE_CONFIG } from '@/lib/seo';
+import { SITE_CONFIG, toAbsoluteUrl } from '@/lib/seo';
+import { LOCALE_OPTIONS } from '@/lib/i18n/config';
 
 export const dynamic = 'force-dynamic';
 
 export async function GET() {
-  const filePath = path.join(process.cwd(), 'public', 'llms.txt');
+  const filePath = path.join(process.cwd(), 'src', 'data', 'llms-base.md');
   let content = '';
 
   try {
@@ -21,25 +22,40 @@ Founder: Atəş Balıyev (Atesh Baliyev)
 Awards: SAF 2025 VEX V5 Robotics Gold Medal, TransportTech AgTech 1st Place (4444 AZN).`;
   }
 
+  content += `\n\n---\n\n## 7. Supported Global Languages & Localized Portals\n`;
+  content += LOCALE_OPTIONS.map(
+    (opt) => `- **${opt.nativeName} (${opt.shortLabel})**: ${SITE_CONFIG.url}/${opt.id} | Blog: ${SITE_CONFIG.url}/${opt.id}/bloq`
+  ).join('\n');
+
   try {
     const [posts, projects] = await Promise.all([getAllPosts(), getAllProjects()]);
     const publishedPosts = posts.filter((p) => p.published !== false);
 
     if (publishedPosts.length > 0) {
-      content += `\n\n---\n\n## 7. Atəş Bloq — Published Articles (${SITE_CONFIG.url}/bloq)\n`;
+      content += `\n\n---\n\n## 8. Atəş Bloq — Published Multilingual Articles (${SITE_CONFIG.url}/bloq)\n`;
       for (const post of publishedPosts) {
-        content += `\n### ${post.title}\n`;
-        content += `- URL: ${SITE_CONFIG.url}/bloq/${post.slug}\n`;
-        content += `- Category: ${post.category}\n`;
+        const en = post.translations?.en;
+        content += `\n### ${post.title}${en?.title ? ` / ${en.title}` : ''}\n`;
+        content += `- Canonical URL (AZ): ${SITE_CONFIG.url}/bloq/${post.slug}\n`;
+        if (en?.slug) {
+          content += `- English URL: ${SITE_CONFIG.url}/en/bloq/${en.slug}\n`;
+        }
+        const otherLocaleLinks = LOCALE_OPTIONS.filter(
+          (l) => l.id !== 'az' && l.id !== 'en' && post.translations?.[l.id]?.slug
+        ).map((l) => `${l.shortLabel}: ${SITE_CONFIG.url}/${l.id}/bloq/${post.translations![l.id]!.slug}`);
+        if (otherLocaleLinks.length > 0) {
+          content += `- Localized Editions: ${otherLocaleLinks.join(' | ')}\n`;
+        }
+        content += `- Category: ${post.category}${en?.category ? ` (${en.category})` : ''}\n`;
         content += `- Tags: ${(post.tags || []).join(', ')}\n`;
-        content += `- Summary: ${post.excerpt}\n`;
-        content += `- Cover Image: ${post.coverImage}\n`;
+        content += `- Summary: ${en?.excerpt || post.excerpt}\n`;
+        content += `- Cover Image: ${toAbsoluteUrl(post.coverImage)}\n`;
         content += `- Published: ${post.createdAt}\n`;
       }
     }
 
     if (projects.length > 0) {
-      content += `\n\n## 8. Portfolio Projects (${SITE_CONFIG.url}/layiheler)\n`;
+      content += `\n\n## 9. Portfolio Projects (${SITE_CONFIG.url}/layiheler)\n`;
       for (const proj of projects) {
         content += `- **${proj.title}** (${proj.category}): ${proj.description} -> ${SITE_CONFIG.url}/projects/${proj.id}\n`;
       }

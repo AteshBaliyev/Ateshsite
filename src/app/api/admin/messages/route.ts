@@ -2,6 +2,8 @@ import { NextResponse } from 'next/server';
 import { verifyAdminSession } from '@/lib/auth';
 import { deleteContactMessage, getContactMessages } from '@/lib/db';
 
+export const dynamic = 'force-dynamic';
+
 export async function GET() {
   const isAuth = await verifyAdminSession();
   if (!isAuth) {
@@ -9,7 +11,11 @@ export async function GET() {
   }
 
   const messages = await getContactMessages();
-  return NextResponse.json(messages);
+  return NextResponse.json(messages, {
+    headers: {
+      'Cache-Control': 'no-store, no-cache, must-revalidate',
+    },
+  });
 }
 
 export async function DELETE(request: Request) {

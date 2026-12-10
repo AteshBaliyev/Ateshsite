@@ -11,16 +11,18 @@ import LanguageSwitcher from '@/components/LanguageSwitcher';
 
 export default function Navbar() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  const { t } = useLanguage();
+  const { t, locale, isAzAudience } = useLanguage();
   const pathname = usePathname();
-  const isBlogActive = pathname?.startsWith('/bloq') ?? false;
+  const isBlogActive = /^\/(?:[a-z]{2}\/)?bloq(?:\/|$)/.test(pathname || '');
+  const blogHref = locale === 'az' ? '/bloq' : `/${locale}/bloq`;
+  const homeHref = '/';
 
   return (
     <header className="sticky top-0 z-50 w-full border-b border-amber-500/15 bg-[#07080c]/90 backdrop-blur-md">
       <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8">
         <div className="flex items-center justify-between h-16 sm:h-20 gap-2">
           {/* Logo & Identity */}
-          <Link href="/" prefetch={true} className="flex items-center gap-2.5 sm:space-x-3 group min-w-0">
+          <Link href={homeHref} prefetch={true} className="flex items-center gap-2.5 sm:space-x-3 group min-w-0">
             <div className="relative w-9 h-9 sm:w-12 sm:h-12 rounded-xl bg-gradient-to-br from-amber-400 via-amber-500 to-yellow-600 p-[1.5px] shadow-[0_0_18px_rgba(212,175,55,0.35)] transition group-hover:shadow-[0_0_24px_rgba(212,175,55,0.55)] shrink-0">
               <div className="w-full h-full bg-[#07080d] rounded-[10px] overflow-hidden flex items-center justify-center p-1">
                 <Image
@@ -33,7 +35,7 @@ export default function Navbar() {
                 />
               </div>
             </div>
-            <div className="min-w-0">
+            <div className="min-w-0 notranslate" translate="no">
               <div className="font-bold text-sm sm:text-lg text-slate-100 tracking-wide flex items-center gap-1 truncate">
                 <span className="truncate">Atəş Balıyev</span>
                 <Sparkles className="w-3.5 h-3.5 text-amber-400 shrink-0" />
@@ -47,7 +49,7 @@ export default function Navbar() {
           {/* Desktop Navigation Links */}
           <nav className="hidden md:flex items-center space-x-1 lg:space-x-1.5 text-sm font-medium text-slate-300">
             <Link
-              href="/"
+              href={homeHref}
               prefetch={true}
               className="px-3 py-2 rounded-lg hover:text-amber-400 hover:bg-amber-500/10 transition"
             >
@@ -74,15 +76,17 @@ export default function Navbar() {
             >
               {t.nav.projects}
             </Link>
+            {isAzAudience && (
+              <Link
+                href="/#youtube"
+                prefetch={true}
+                className="px-3 py-2 rounded-lg hover:text-amber-400 hover:bg-amber-500/10 transition"
+              >
+                {t.nav.videos}
+              </Link>
+            )}
             <Link
-              href="/#youtube"
-              prefetch={true}
-              className="px-3 py-2 rounded-lg hover:text-amber-400 hover:bg-amber-500/10 transition"
-            >
-              {t.nav.videos}
-            </Link>
-            <Link
-              href="/bloq"
+              href={blogHref}
               prefetch={true}
               className={`px-3 py-2 rounded-lg transition font-semibold flex items-center gap-1.5 ${
                 isBlogActive
@@ -121,7 +125,7 @@ export default function Navbar() {
           {/* Mobile Right: Direct Visible Blog Button + Language Switcher + Hamburger */}
           <div className="flex md:hidden items-center gap-1.5 shrink-0">
             <Link
-              href="/bloq"
+              href={blogHref}
               prefetch={true}
               onClick={() => setMobileMenuOpen(false)}
               className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-[11px] font-bold border transition ${
@@ -153,14 +157,14 @@ export default function Navbar() {
         <div className="md:hidden border-b border-amber-500/20 bg-[#0c0e18]/95 px-4 pt-3 pb-6 space-y-3">
           <nav className="flex flex-col space-y-1 text-base font-medium">
             <Link
-              href="/"
+              href={homeHref}
               onClick={() => setMobileMenuOpen(false)}
               className="px-3 py-2.5 rounded-lg text-slate-200 hover:bg-amber-500/15 hover:text-amber-400 transition"
             >
               {t.nav.home}
             </Link>
             <Link
-              href="/bloq"
+              href={blogHref}
               onClick={() => setMobileMenuOpen(false)}
               className={`px-3 py-2.5 rounded-lg flex items-center gap-2 font-bold transition ${
                 isBlogActive
@@ -192,13 +196,15 @@ export default function Navbar() {
             >
               {t.nav.projects}
             </Link>
-            <Link
-              href="/#youtube"
-              onClick={() => setMobileMenuOpen(false)}
-              className="px-3 py-2.5 rounded-lg text-slate-200 hover:bg-amber-500/15 hover:text-amber-400 transition"
-            >
-              {t.nav.videos}
-            </Link>
+            {isAzAudience && (
+              <Link
+                href="/#youtube"
+                onClick={() => setMobileMenuOpen(false)}
+                className="px-3 py-2.5 rounded-lg text-slate-200 hover:bg-amber-500/15 hover:text-amber-400 transition"
+              >
+                {t.nav.videos}
+              </Link>
+            )}
             <Link
               href="/#elaqe"
               onClick={() => setMobileMenuOpen(false)}

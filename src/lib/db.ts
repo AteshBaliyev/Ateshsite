@@ -49,11 +49,34 @@ function stripUndefined<T extends Record<string, unknown>>(obj: T): Record<strin
   return result;
 }
 
+const seedPostMap = new Map(initialPosts.map((p) => [p.id, p]));
+
+function mergeSeedPostTranslations(posts: Post[]): Post[] {
+  return posts.map((post) => {
+    const seed = seedPostMap.get(post.id);
+    if (!seed?.translations) return post;
+    if (!post.translations || Object.keys(post.translations).length === 0) {
+      return { ...post, translations: seed.translations };
+    }
+    return {
+      ...post,
+      translations: {
+        ...seed.translations,
+        ...post.translations,
+      },
+    };
+  });
+}
+
 function readLocalDb(): DatabaseData {
   try {
     if (fs.existsSync(DB_FILE_PATH)) {
       const raw = fs.readFileSync(DB_FILE_PATH, 'utf-8');
-      return JSON.parse(raw) as DatabaseData;
+      const parsed = JSON.parse(raw) as DatabaseData;
+      return {
+        ...parsed,
+        posts: mergeSeedPostTranslations(parsed.posts || initialPosts),
+      };
     }
   } catch (error) {
     console.warn('Local database.json read fallback notice:', error);
@@ -329,7 +352,7 @@ export async function getFirebaseHealthStatus(): Promise<FirebaseHealthStatus> {
 // POSTS OPERATIONS
 export async function getAllPosts(): Promise<Post[]> {
   const remotePosts = await tryReadCollection<Post>(COLLECTIONS.POSTS);
-  const list = remotePosts ?? readLocalDb().posts;
+  const list = mergeSeedPostTranslations(remotePosts ?? readLocalDb().posts);
   return [...list].sort(
     (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
   );
@@ -349,6 +372,24 @@ export async function getPostBySlug(slug: string): Promise<Post | null> {
   return posts.find((p) => p.slug === slug) || null;
 }
 
+/**
+ * Matches a post either by its primary slug or any localized translation slug across all 10 languages.
+ */
+export async function getPostByAnySlug(slug: string): Promise<Post | null> {
+  const cleanSlug = decodeURIComponent(slug).trim();
+  const direct = await getPostBySlug(cleanSlug);
+  if (direct) return direct;
+
+  const posts = await getAllPosts();
+  return (
+    posts.find(
+      (p) =>
+        p.slug === cleanSlug ||
+        Object.values(p.translations || {}).some((tr) => tr?.slug === cleanSlug)
+    ) || null
+  );
+}
+
 export async function savePost(
   post: Omit<Post, 'id' | 'createdAt' | 'updatedAt'> & { id?: string; createdAt?: string }
 ): Promise<Post> {
@@ -360,6 +401,9 @@ export async function savePost(
   let existingLikes = post.likes ?? 0;
   let existingRealViews = post.realViews ?? 0;
   let existingRealLikes = post.realLikes ?? 0;
+  let existingTranslations = post.translations;
+  let existingYoutubeUrl = post.youtubeUrl;
+  let existingYoutubePlacement = post.youtubePlacement;
 
   try {
     if (post.id) {
@@ -370,6 +414,13 @@ export async function savePost(
         existingLikes = existingData.likes ?? existingLikes;
         existingRealViews = existingData.realViews ?? existingRealViews;
         existingRealLikes = existingData.realLikes ?? existingRealLikes;
+        existingTranslations = post.translations ?? existingData.translations;
+        existingYoutubeUrl =
+          post.youtubeUrl !== undefined ? post.youtubeUrl : existingData.youtubeUrl;
+        existingYoutubePlacement =
+          post.youtubePlacement !== undefined
+            ? post.youtubePlacement
+            : existingData.youtubePlacement;
       }
     }
 
@@ -380,6 +431,9 @@ export async function savePost(
       likes: existingLikes,
       realViews: existingRealViews,
       realLikes: existingRealLikes,
+      translations: existingTranslations,
+      youtubeUrl: existingYoutubeUrl,
+      youtubePlacement: existingYoutubePlacement,
       createdAt: existingCreatedAt,
       updatedAt: now,
     };

@@ -19,8 +19,15 @@ function findTagMatches(tagSlug: string, posts: Awaited<ReturnType<typeof getAll
 
   const matchingPosts = posts.filter((post) => {
     if (post.published === false) return false;
-    for (const rawTag of post.tags || []) {
-      if (slugifyTag(rawTag) === normalizedTarget || rawTag.toLowerCase() === resolvedDisplayTag.toLowerCase()) {
+    const candidateTags = [
+      ...(post.tags || []),
+      ...Object.values(post.translations || {}).flatMap((tr) => tr?.tags || []),
+    ];
+    for (const rawTag of candidateTags) {
+      if (
+        (normalizedTarget && slugifyTag(rawTag) === normalizedTarget) ||
+        rawTag.toLowerCase() === resolvedDisplayTag.toLowerCase()
+      ) {
         resolvedDisplayTag = rawTag;
         return true;
       }

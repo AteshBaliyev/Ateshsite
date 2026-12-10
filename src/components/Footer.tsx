@@ -8,7 +8,8 @@ import { useLanguage } from '@/context/LanguageContext';
 import LanguageSwitcher from '@/components/LanguageSwitcher';
 
 export default function Footer() {
-  const { t } = useLanguage();
+  const { t, locale, isAzAudience } = useLanguage();
+  const blogHref = locale === 'az' ? '/bloq' : `/${locale}/bloq`;
 
   return (
     <footer className="border-t border-amber-500/15 bg-[#06070a] text-slate-400 text-sm relative">
@@ -85,43 +86,45 @@ export default function Footer() {
 
               {/* Footer Language Switcher */}
               <div className="ml-2">
-                <LanguageSwitcher size="sm" />
+                <LanguageSwitcher size="sm" dropUp />
               </div>
             </div>
           </div>
 
           {/* Quick Links */}
           <div>
-            <h4 className="text-white font-bold text-sm tracking-wide mb-4">Naviqasiya</h4>
+            <h4 className="text-white font-bold text-sm tracking-wide mb-4">{t.nav.home}</h4>
             <ul className="space-y-2.5 text-xs">
               <li>
                 <Link href="/#atesh-studio" className="hover:text-amber-400 transition">
-                  Atesh Studio
+                  {t.nav.studio}
                 </Link>
               </li>
               <li>
                 <Link href="/#haqqimda" className="hover:text-amber-400 transition">
-                  Mənim Haqqımda
+                  {t.nav.about}
                 </Link>
               </li>
               <li>
                 <Link href="/#layiheler" className="hover:text-amber-400 transition">
-                  Layihələr
+                  {t.nav.projects}
                 </Link>
               </li>
+              {isAzAudience && (
+                <li>
+                  <Link href="/#youtube" className="hover:text-amber-400 transition">
+                    {t.nav.videos}
+                  </Link>
+                </li>
+              )}
               <li>
-                <Link href="/#youtube" className="hover:text-amber-400 transition">
-                  Videolarım
-                </Link>
-              </li>
-              <li>
-                <Link href="/bloq" className="hover:text-amber-400 transition">
-                  Məqalələr (Bloq)
+                <Link href={blogHref} className="hover:text-amber-400 transition">
+                  {t.nav.blog}
                 </Link>
               </li>
               <li>
                 <Link href="/#elaqe" className="hover:text-amber-400 transition">
-                  Əlaqə
+                  {t.nav.contact}
                 </Link>
               </li>
             </ul>

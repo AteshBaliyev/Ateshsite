@@ -1,12 +1,15 @@
 import type { Metadata } from 'next';
+import { headers } from 'next/headers';
 import { Geist, Geist_Mono } from 'next/font/google';
 import './globals.css';
 import Navbar from '@/components/Navbar';
 import Footer from '@/components/Footer';
 import WhatsAppTelegramFloat from '@/components/WhatsAppTelegramFloat';
 import FirebaseAnalytics from '@/components/FirebaseAnalytics';
+import SiteAnalyticsTracker from '@/components/SiteAnalyticsTracker';
 import { SITE_CONFIG, generateCompositeJsonLd } from '@/lib/seo';
 import { safeJsonLdStringify } from '@/lib/security';
+import { isSupportedLocale, LOCALE_OPTION_MAP, type Locale } from '@/lib/i18n/config';
 import { LanguageProvider } from '@/context/LanguageContext';
 
 const geistSans = Geist({
@@ -82,15 +85,26 @@ export const metadata: Metadata = {
   },
 };
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
   const jsonLd = generateCompositeJsonLd();
+  const reqHeaders = await headers();
+  const rawLocale = reqHeaders.get('x-atesh-locale');
+  const ssrLocale: Locale = isSupportedLocale(rawLocale) ? rawLocale : 'en';
+  const visitorCountry = (reqHeaders.get('x-visitor-country') || '').trim().toUpperCase();
+  const browserSupported = reqHeaders.get('x-browser-supported') !== '0';
+  const localeMeta = LOCALE_OPTION_MAP[ssrLocale];
 
   return (
-    <html lang="en" className="dark">
+    <html
+      lang={localeMeta.bcp47}
+      dir={localeMeta.dir}
+      translate={browserSupported ? 'no' : 'yes'}
+      className={browserSupported ? 'dark notranslate' : 'dark'}
+    >
       <head>
         <link rel="canonical" href="https://atesh.site" />
         <link rel="icon" type="image/png" sizes="512x512" href="/images/logo.png" />
@@ -131,11 +145,16 @@ export default function RootLayout({
       <body
         className={`${geistSans.variable} ${geistMono.variable} min-h-screen flex flex-col bg-[#07080c] text-slate-100 antialiased selection:bg-amber-400 selection:text-black`}
       >
-        <LanguageProvider>
+        <LanguageProvider
+          initialLocale={ssrLocale}
+          initialCountry={visitorCountry}
+          initialBrowserSupported={browserSupported}
+        >
           <Navbar />
           <main className="flex-1">{children}</main>
           <Footer />
           <WhatsAppTelegramFloat />
+          <SiteAnalyticsTracker />
           <FirebaseAnalytics />
         </LanguageProvider>
       </body>

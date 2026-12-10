@@ -1,8 +1,17 @@
 import { NextResponse } from 'next/server';
 import { revalidatePath } from 'next/cache';
 import { verifyAdminSession } from '@/lib/auth';
-import { getFirebaseHealthStatus, seedInitialDataToFirebase } from '@/lib/db';
+import {
+  getAllPosts,
+  getFirebaseHealthStatus,
+  savePost,
+  seedInitialDataToFirebase,
+} from '@/lib/db';
 import { listImagesFromFirebase, migrateSeedImagesToFirebase } from '@/lib/storage';
+import { translatePostToAllLocales } from '@/lib/blog-translator';
+import { SUPPORTED_LOCALES } from '@/lib/i18n/config';
+
+export const maxDuration = 60;
 
 export async function GET() {
   const isAuth = await verifyAdminSession();
@@ -42,6 +51,21 @@ export async function POST(request: Request) {
       const result = await migrateSeedImagesToFirebase();
       revalidatePath('/', 'layout');
       return NextResponse.json({ success: true, ...result });
+    }
+
+    if (action === 'translate-posts') {
+      const posts = await getAllPosts();
+      let updatedCount = 0;
+      for (const post of posts) {
+        const missingSome = SUPPORTED_LOCALES.some((loc) => !post.translations?.[loc]?.slug);
+        if (force || missingSome) {
+          const translations = await translatePostToAllLocales(post, post.translations, Boolean(force));
+          await savePost({ ...post, translations });
+          updatedCount++;
+        }
+      }
+      revalidatePath('/', 'layout');
+      return NextResponse.json({ success: true, updatedCount });
     }
 
     return NextResponse.json({ error: 'Naməlum əməliyyat' }, { status: 400 });

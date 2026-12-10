@@ -28,8 +28,9 @@ export default function ContactSection() {
         body: JSON.stringify(formState),
       });
 
+      const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        throw new Error('Error sending message. Please try again.');
+        throw new Error(data.error || 'Error sending message. Please try again.');
       }
 
       setStatus('success');

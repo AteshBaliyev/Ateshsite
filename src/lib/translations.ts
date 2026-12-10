@@ -1,190 +1,15 @@
-export type Locale = 'en' | 'az' | 'ru';
+import {
+  SUPPORTED_LOCALES,
+  type Locale,
+  type TranslationSchema,
+} from '@/lib/i18n/config';
+import { globalTranslations } from '@/lib/i18n/locales-global';
 
-export interface TranslationSchema {
-  meta: {
-    siteTitle: string;
-    siteDescription: string;
-  };
-  nav: {
-    home: string;
-    studio: string;
-    about: string;
-    projects: string;
-    videos: string;
-    blog: string;
-    contact: string;
-    whatsapp: string;
-    telegram: string;
-    instagram: string;
-    tagline: string;
-  };
-  hero: {
-    typewriterPre: string;
-    typewriterName: string;
-    subtitles: readonly string[] | string[];
-    bio: string;
-    badgeRobotics: string;
-    badgeHackathon: string;
-    badgeStudio: string;
-    ctaStudio: string;
-    ctaProjects: string;
-    ctaWhatsApp: string;
-    ctaTelegram: string;
-    ctaInstagram: string;
-    metrics: {
-      safTitle: string;
-      safValue: string;
-      safDesc: string;
-      ttTitle: string;
-      ttValue: string;
-      ttDesc: string;
-      socialTitle: string;
-      socialValue: string;
-      socialDesc: string;
-      ecomTitle: string;
-      ecomValue: string;
-      ecomDesc: string;
-    };
-  };
-  studio: {
-    badge: string;
-    title: string;
-    descriptionAz: string;
-    descriptionEn: string;
-    devEntityTitle: string;
-    devEntityName: string;
-    devEntityStatus: string;
-    leadTitle: string;
-    leadName: string;
-    leadSubtitle: string;
-    emailTitle: string;
-    appSecTitle: string;
-    appSecStatus: string;
-    viewPrivacyPolicy: string;
-    dataDeletionSla: string;
-    appsTitle: string;
-    appsSubtitle: string;
-    exploreApp: string;
-    liveWeb: string;
-    playStoreStatus: string;
-    taglineBondify: string;
-    taglineTrendim: string;
-    taglineTelebeX: string;
-    taglineGames: string;
-  };
-  about: {
-    badge: string;
-    title: string;
-    bioIntro: string;
-    bioVibe: string;
-    cardStudioTitle: string;
-    cardStudioDesc: string;
-    cardHackathonTitle: string;
-    cardHackathonDesc: string;
-    toggleShowBio: string;
-    toggleHideBio: string;
-    officialProfile: string;
-    location: string;
-    highSchool: string;
-    mediaGroup: string;
-    robotics: string;
-    appSec: string;
-    fullBioTitle: string;
-    eduTitle: string;
-    eduText: string;
-    venturesTitle: string;
-    venturesList: readonly string[] | string[];
-    appSecTitle: string;
-    appSecText: string;
-  };
-  projects: {
-    badge: string;
-    title: string;
-    subtitle: string;
-    all: string;
-    robotics: string;
-    social: string;
-    ecommerce: string;
-    agtech: string;
-    viewDetails: string;
-    achievements: string;
-    techStack: string;
-  };
-  youtube: {
-    badge: string;
-    title: string;
-    subtitle: string;
-    subscribe: string;
-    views: string;
-    subscribers: string;
-    published: string;
-  };
-  blog: {
-    badge: string;
-    title: string;
-    subtitle: string;
-    readArticle: string;
-    minRead: string;
-    searchPlaceholder: string;
-    allCategories: string;
-    featuredBadge: string;
-    latestUpdates: string;
-    like: string;
-    liked: string;
-    noResults: string;
-    clearFilters: string;
-    portalHeading: string;
-    viewsLabel: string;
-    tagsLabel: string;
-    relatedTitle: string;
-    allPostsBtn: string;
-  };
-  contact: {
-    badge: string;
-    title: string;
-    subtitle: string;
-    formTitle: string;
-    formSubtitle: string;
-    nameLabel: string;
-    namePlaceholder: string;
-    contactInfoLabel: string;
-    contactInfoPlaceholder: string;
-    subjectLabel: string;
-    subjectPlaceholder: string;
-    messageLabel: string;
-    messagePlaceholder: string;
-    sendButton: string;
-    sending: string;
-    successTitle: string;
-    successDesc: string;
-    officialEmailTitle: string;
-    officialEmailNote: string;
-    telegramTitle: string;
-    telegramNote: string;
-    whatsappTitle: string;
-    whatsappNote: string;
-    instagramTitle: string;
-    instagramNote: string;
-  };
-  footer: {
-    description: string;
-    officialEmail: string;
-    rights: string;
-    privacyPolicy: string;
-    termsOfService: string;
-    dataDeletion: string;
-    securityVerified: string;
-  };
-  speedDial: {
-    openLabel: string;
-    closeLabel: string;
-    instagram: string;
-    whatsapp: string;
-    telegram: string;
-  };
-}
+export { SUPPORTED_LOCALES };
+export type { Locale, TranslationSchema };
 
 export const translations: Record<Locale, TranslationSchema> = {
+  ...globalTranslations,
   en: {
     meta: {
       siteTitle: 'Atəş Balıyev (Atesh Baliyev) | Atesh Studio & AI Developer',
@@ -341,6 +166,11 @@ export const translations: Record<Locale, TranslationSchema> = {
       tagsLabel: 'Topics & Tags',
       relatedTitle: 'Related Articles',
       allPostsBtn: 'View All Blog Posts',
+      copyLink: 'Copy Link',
+      copied: 'Copied',
+      share: 'Share',
+      backToBlog: 'Atesh Blog — All Posts',
+      watchVideo: 'Watch on YouTube',
     },
     contact: {
       badge: 'Direct Collaboration',
@@ -544,6 +374,11 @@ export const translations: Record<Locale, TranslationSchema> = {
       tagsLabel: 'Mövzular və Etiketlər',
       relatedTitle: 'Oxşar Yazılar',
       allPostsBtn: 'Bütün Yazılara Keç',
+      copyLink: 'Linki Kopyala',
+      copied: 'Kopyalandı',
+      share: 'Paylaş',
+      backToBlog: 'Atəş Bloq — Bütün Yazılar',
+      watchVideo: 'YouTube-da İzlə',
     },
     contact: {
       badge: 'Birbaşa Əməkdaşlıq',
@@ -747,6 +582,11 @@ export const translations: Record<Locale, TranslationSchema> = {
       tagsLabel: 'Темы и Теги',
       relatedTitle: 'Похожие Статьи',
       allPostsBtn: 'Открыть Весь Блог',
+      copyLink: 'Копировать',
+      copied: 'Скопировано',
+      share: 'Поделиться',
+      backToBlog: 'Блог Атеша — Все Статьи',
+      watchVideo: 'Смотреть на YouTube',
     },
     contact: {
       badge: 'Сотрудничество',

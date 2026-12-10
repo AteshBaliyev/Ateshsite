@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import Image from 'next/image';
 import { YouTubeVideo } from '@/types';
-import { Play, ExternalLink, X, Eye, Calendar, Sparkles } from 'lucide-react';
+import { Play, ExternalLink, X, Eye, Calendar } from 'lucide-react';
 import { YouTubeIcon } from '@/components/Icons';
 import { useLanguage } from '@/context/LanguageContext';
 
@@ -14,7 +14,12 @@ interface YouTubeSectionProps {
 export default function YouTubeSection({ videos }: YouTubeSectionProps) {
   const [selectedChannel, setSelectedChannel] = useState<string>('All');
   const [activeVideo, setActiveVideo] = useState<YouTubeVideo | null>(null);
-  const { t } = useLanguage();
+  const { t, isAzAudience } = useLanguage();
+
+  // Videos are shown exclusively for Azerbaijan audience as configured
+  if (!isAzAudience) {
+    return null;
+  }
 
   const filteredVideos = selectedChannel === 'All'
     ? videos

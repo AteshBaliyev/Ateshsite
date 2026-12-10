@@ -1,3 +1,15 @@
+import type { Locale } from '@/lib/i18n/config';
+
+export interface PostLocalization {
+  slug: string;
+  title: string;
+  excerpt: string;
+  content: string;
+  category: string;
+  tags: string[];
+  readTime?: string;
+}
+
 export interface Post {
   id: string;
   slug: string;
@@ -13,8 +25,18 @@ export interface Post {
   likes?: number;
   realViews?: number;
   realLikes?: number;
+  youtubeUrl?: string;
+  youtubePlacement?: 'middle' | 'end';
+  translations?: Partial<Record<Locale, PostLocalization>>;
   createdAt: string;
   updatedAt: string;
+}
+
+export interface CountryAnalyticsItem {
+  code: string;
+  visitors: number;
+  articleReads: number;
+  lastVisitAt: string;
 }
 
 export interface Project {

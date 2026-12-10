@@ -1,8 +1,10 @@
 import { Metadata } from 'next';
+import { headers } from 'next/headers';
 import { getAllPosts } from '@/lib/db';
 import BlogSection from '@/components/BlogSection';
 import JsonLd from '@/components/JsonLd';
 import { generateBlogCollectionJsonLd, SITE_CONFIG } from '@/lib/seo';
+import { buildHreflangMap, isSupportedLocale, type Locale } from '@/lib/i18n/config';
 
 export const dynamic = 'force-dynamic';
 
@@ -22,6 +24,11 @@ export const metadata: Metadata = {
   ],
   alternates: {
     canonical: `${SITE_CONFIG.url}/bloq`,
+    languages: buildHreflangMap(
+      (l) => (l === 'az' ? '/bloq' : `/${l}/bloq`),
+      SITE_CONFIG.url,
+      '/bloq'
+    ),
   },
   robots: {
     index: true,
@@ -56,8 +63,17 @@ interface BlogPageProps {
 }
 
 export default async function BlogPage({ searchParams }: BlogPageProps) {
+  const reqHeaders = await headers();
+  const rawLocale = reqHeaders.get('x-atesh-locale');
+  const activeLocale: Locale = isSupportedLocale(rawLocale) ? rawLocale : 'az';
+
   const [posts, resolvedParams] = await Promise.all([getAllPosts(), searchParams]);
-  const blogJsonLd = generateBlogCollectionJsonLd(posts);
+  const blogJsonLd = generateBlogCollectionJsonLd(
+    posts,
+    `${SITE_CONFIG.url}/bloq`,
+    'Atəş Bloq — Məqalələr və Texnologiya',
+    activeLocale
+  );
 
   return (
     <>

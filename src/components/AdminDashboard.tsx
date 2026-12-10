@@ -1,6 +1,6 @@
 'use client';
 
-import { useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import Image from 'next/image';
@@ -13,6 +13,7 @@ import {
   StorageHealthStatus,
   UploadedImageItem,
   StorageFolder,
+  CountryAnalyticsItem,
 } from '@/types';
 import {
   FileText,
@@ -40,11 +41,14 @@ import {
   Heart,
   Link2,
   Calendar,
+  Globe,
+  BarChart3,
 } from 'lucide-react';
 import { YouTubeIcon } from '@/components/Icons';
 import AdminImageField from '@/components/AdminImageField';
 import RichContent from '@/components/RichContent';
 import { slugifyText } from '@/lib/seo';
+import { getCountryMeta } from '@/lib/country-meta';
 import { bakuDatetimeLocalToIso, formatBlogDate, toBakuDatetimeLocal } from '@/lib/date';
 
 interface AdminDashboardProps {
@@ -55,6 +59,7 @@ interface AdminDashboardProps {
   initialFirebaseHealth: FirebaseHealthStatus;
   initialImages: UploadedImageItem[];
   initialStorageHealth: StorageHealthStatus;
+  initialCountries?: CountryAnalyticsItem[];
 }
 
 function formatBytes(bytes: number): string {
@@ -73,12 +78,13 @@ export default function AdminDashboard({
   initialFirebaseHealth,
   initialImages,
   initialStorageHealth,
+  initialCountries = [],
 }: AdminDashboardProps) {
   const router = useRouter();
   const mediaUploadRef = useRef<HTMLInputElement>(null);
 
   const [activeTab, setActiveTab] = useState<
-    'posts' | 'projects' | 'media' | 'videos' | 'messages' | 'automation'
+    'posts' | 'projects' | 'media' | 'videos' | 'messages' | 'analytics' | 'automation'
   >('posts');
 
   const [posts, setPosts] = useState<Post[]>(initialPosts);
@@ -86,6 +92,9 @@ export default function AdminDashboard({
   const [videos, setVideos] = useState<YouTubeVideo[]>(initialVideos);
   const [messages, setMessages] = useState<ContactMessage[]>(initialMessages);
   const [images, setImages] = useState<UploadedImageItem[]>(initialImages);
+  const [countries, setCountries] = useState<CountryAnalyticsItem[]>(initialCountries);
+  const [unreadMessagesCount, setUnreadMessagesCount] = useState(0);
+  const knownMessageIdsRef = useRef<Set<string>>(new Set(initialMessages.map((m) => m.id)));
 
   const [firebaseHealth, setFirebaseHealth] = useState<FirebaseHealthStatus>(initialFirebaseHealth);
   const [storageHealth, setStorageHealth] = useState<StorageHealthStatus>(initialStorageHealth);
@@ -93,7 +102,12 @@ export default function AdminDashboard({
   // Modal states
   const [postModalOpen, setPostModalOpen] = useState(false);
   const [editingPost, setEditingPost] = useState<
-    (Partial<Omit<Post, 'tags'>> & { tags?: string[] | string; dateLocal?: string }) | null
+    | (Partial<Omit<Post, 'tags'>> & {
+        tags?: string[] | string;
+        dateLocal?: string;
+        autoTranslate?: boolean;
+      })
+    | null
   >(null);
   const [slugManuallyEdited, setSlugManuallyEdited] = useState(false);
   const [postPreviewMode, setPostPreviewMode] = useState(false);
@@ -139,23 +153,81 @@ export default function AdminDashboard({
   const [loading, setLoading] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
 
-  const showNotice = (msg: string) => {
+  const showNotice = useCallback((msg: string) => {
     setNotice(msg);
     setTimeout(() => setNotice(null), 5000);
-  };
+  }, []);
+
+  const syncLiveFeeds = useCallback(async () => {
+    try {
+      const [msgRes, analyticsRes] = await Promise.all([
+        fetch('/api/admin/messages', { cache: 'no-store' }),
+        fetch('/api/admin/analytics', { cache: 'no-store' }),
+      ]);
+
+      if (msgRes.ok) {
+        const freshMessages = (await msgRes.json()) as ContactMessage[];
+        if (Array.isArray(freshMessages)) {
+          let newCount = 0;
+          for (const m of freshMessages) {
+            if (!knownMessageIdsRef.current.has(m.id)) {
+              knownMessageIdsRef.current.add(m.id);
+              newCount += 1;
+            }
+          }
+          setMessages(freshMessages);
+          if (newCount > 0) {
+            setUnreadMessagesCount((prev) => prev + newCount);
+            showNotice(`${newCount} yeni əlaqə müraciəti daxil oldu!`);
+          }
+        }
+      }
+
+      if (analyticsRes.ok) {
+        const data = await analyticsRes.json();
+        if (Array.isArray(data?.countries)) {
+          setCountries(data.countries);
+        }
+      }
+    } catch {
+      // Silent background poll ignore
+    }
+  }, [showNotice]);
+
+  useEffect(() => {
+    const interval = setInterval(() => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'visible') {
+        syncLiveFeeds();
+      }
+    }, 6000);
+
+    const handleVisibility = () => {
+      if (document.visibilityState === 'visible') {
+        syncLiveFeeds();
+      }
+    };
+
+    document.addEventListener('visibilitychange', handleVisibility);
+    return () => {
+      clearInterval(interval);
+      document.removeEventListener('visibilitychange', handleVisibility);
+    };
+  }, [syncLiveFeeds]);
 
   // REFRESH FIREBASE STATUS & CONTENT
   const refreshFirebaseData = async () => {
     setSyncLoading(true);
     try {
-      const [statusRes, uploadRes, postsRes, projectsRes, videosRes, msgRes] = await Promise.all([
-        fetch('/api/admin/firebase'),
-        fetch('/api/admin/upload'),
-        fetch('/api/admin/posts'),
-        fetch('/api/admin/projects'),
-        fetch('/api/admin/videos'),
-        fetch('/api/admin/messages'),
-      ]);
+      const [statusRes, uploadRes, postsRes, projectsRes, videosRes, msgRes, analyticsRes] =
+        await Promise.all([
+          fetch('/api/admin/firebase', { cache: 'no-store' }),
+          fetch('/api/admin/upload', { cache: 'no-store' }),
+          fetch('/api/admin/posts', { cache: 'no-store' }),
+          fetch('/api/admin/projects', { cache: 'no-store' }),
+          fetch('/api/admin/videos', { cache: 'no-store' }),
+          fetch('/api/admin/messages', { cache: 'no-store' }),
+          fetch('/api/admin/analytics', { cache: 'no-store' }),
+        ]);
 
       if (statusRes.ok) {
         const statusData = await statusRes.json();
@@ -170,7 +242,15 @@ export default function AdminDashboard({
       if (postsRes.ok) setPosts(await postsRes.json());
       if (projectsRes.ok) setProjects(await projectsRes.json());
       if (videosRes.ok) setVideos(await videosRes.json());
-      if (msgRes.ok) setMessages(await msgRes.json());
+      if (msgRes.ok) {
+        const latestMsgs = (await msgRes.json()) as ContactMessage[];
+        knownMessageIdsRef.current = new Set(latestMsgs.map((m) => m.id));
+        setMessages(latestMsgs);
+      }
+      if (analyticsRes.ok) {
+        const aData = await analyticsRes.json();
+        setCountries(aData.countries || []);
+      }
 
       showNotice('Firebase statusu və məlumatlar yeniləndi!');
     } catch {
@@ -180,14 +260,14 @@ export default function AdminDashboard({
     }
   };
 
-  // SEED DATA OR MIGRATE IMAGES TO FIREBASE
-  const handleFirebaseAction = async (action: 'seed' | 'migrate-images') => {
+  // SEED DATA, MIGRATE IMAGES OR TRANSLATE POSTS TO 10 LANGUAGES
+  const handleFirebaseAction = async (action: 'seed' | 'migrate-images' | 'translate-posts') => {
     setSyncLoading(true);
     try {
       const res = await fetch('/api/admin/firebase', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action, force: true }),
+        body: JSON.stringify({ action, force: action !== 'translate-posts' }),
       });
 
       const data = await res.json();
@@ -197,6 +277,10 @@ export default function AdminDashboard({
       if (action === 'seed') {
         showNotice(
           `Yazılar və layihələr Firebase Firestore-a köçürüldü! (${data.counts.posts} yazı, ${data.counts.projects} layihə, ${data.counts.videos} video)`
+        );
+      } else if (action === 'translate-posts') {
+        showNotice(
+          `Məqalələrin 10 dildə tərcüməsi tamamlandı! Yenilənən məqalə sayı: ${data.updatedCount}`
         );
       } else {
         showNotice(
@@ -470,12 +554,12 @@ export default function AdminDashboard({
   };
 
   return (
-    <div className="min-h-screen bg-[#07080d] text-slate-200">
+    <div className="min-h-screen bg-[#07080d] text-slate-200 overflow-x-hidden">
       {/* Top Admin Bar */}
       <header className="border-b border-amber-500/20 bg-[#0c0e18]/90 sticky top-0 z-30 backdrop-blur-md">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex items-center justify-between h-16">
-            <div className="flex items-center gap-3">
+        <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8">
+          <div className="flex items-center justify-between h-16 gap-2">
+            <div className="flex items-center gap-2.5 sm:gap-3 min-w-0 flex-1">
               <div className="relative w-9 h-9 rounded-xl overflow-hidden border border-amber-500/40 p-0.5 bg-black/60 shrink-0">
                 <Image
                   src="/images/logo.png"
@@ -485,30 +569,30 @@ export default function AdminDashboard({
                   className="w-full h-full object-contain"
                 />
               </div>
-              <div>
-                <h1 className="text-base font-bold text-white flex items-center gap-1.5">
-                  Atəş Balıyev Admin Paneli
-                  <Shield className="w-3.5 h-3.5 text-amber-400" />
+              <div className="min-w-0 flex-1">
+                <h1 className="text-sm sm:text-base font-bold text-white flex items-center gap-1.5 truncate">
+                  <span className="truncate">Atəş Balıyev Admin</span>
+                  <Shield className="w-3.5 h-3.5 text-amber-400 shrink-0" />
                 </h1>
-                <p className="text-[11px] text-amber-400/80">
-                  Firebase Cloud Firestore (Yazılar & Şəkillər) İdarəetmə Mərkəzi
+                <p className="text-[10px] sm:text-[11px] text-amber-400/80 truncate">
+                  Cloud Firestore (Yazılar, Şəkillər & Real-Time)
                 </p>
               </div>
             </div>
 
-            <div className="flex items-center gap-3">
+            <div className="flex items-center gap-2 shrink-0">
               <Link
                 href="/"
                 target="_blank"
-                className="hidden sm:flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-lg bg-amber-500/10 text-amber-300 border border-amber-500/20 hover:bg-amber-500/20 transition"
+                className="flex items-center gap-1 text-xs font-semibold px-2.5 sm:px-3 py-1.5 rounded-lg bg-amber-500/10 text-amber-300 border border-amber-500/20 hover:bg-amber-500/20 transition"
               >
-                <span>Sayta Bax</span>
+                <span className="hidden sm:inline">Sayta Bax</span>
                 <ExternalLink className="w-3.5 h-3.5" />
               </Link>
 
               <button
                 onClick={handleLogout}
-                className="flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-lg bg-red-950/40 text-red-400 border border-red-500/30 hover:bg-red-900/50 transition"
+                className="flex items-center gap-1.5 text-xs font-semibold px-2.5 sm:px-3 py-1.5 rounded-lg bg-red-950/40 text-red-400 border border-red-500/30 hover:bg-red-900/50 transition"
               >
                 <LogOut className="w-3.5 h-3.5" />
                 <span>Çıxış</span>
@@ -519,22 +603,22 @@ export default function AdminDashboard({
       </header>
 
       {/* Main Admin Content */}
-      <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+      <main className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-5 sm:py-8">
         {notice && (
-          <div className="mb-6 p-4 rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-400 text-sm flex items-center gap-2 animate-fadeIn">
+          <div className="mb-5 p-3.5 sm:p-4 rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-400 text-xs sm:text-sm flex items-center gap-2 animate-fadeIn">
             <CheckCircle className="w-5 h-5 shrink-0" />
             <span>{notice}</span>
           </div>
         )}
 
         {/* Firebase Integration Status Card */}
-        <div className="mb-8 p-5 rounded-2xl bg-gradient-to-r from-[#0d111e] via-[#111526] to-[#0c0e18] border border-amber-500/25 shadow-lg">
+        <div className="mb-6 sm:mb-8 p-4 sm:p-5 rounded-2xl bg-gradient-to-r from-[#0d111e] via-[#111526] to-[#0c0e18] border border-amber-500/25 shadow-lg">
           <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-            <div className="space-y-1.5">
+            <div className="space-y-1.5 min-w-0">
               <div className="flex flex-wrap items-center gap-2">
-                <Flame className="w-5 h-5 text-amber-400" />
+                <Flame className="w-5 h-5 text-amber-400 shrink-0" />
                 <span className="text-sm font-bold text-white">
-                  Firebase İnteqrasiyası ({firebaseHealth.projectId})
+                  Firebase ({firebaseHealth.projectId})
                 </span>
                 <span
                   className={`text-[11px] font-bold px-2.5 py-0.5 rounded-full border ${
@@ -552,7 +636,7 @@ export default function AdminDashboard({
                       : 'bg-amber-500/15 text-amber-300 border-amber-500/30'
                   }`}
                 >
-                  Şəkil Yaddaşı: {storageHealth.storageConnected ? 'Firestore Bağlıdır' : 'Gözləyir'}
+                  Şəkillər: {storageHealth.storageConnected ? 'Firestore Bağlıdır' : 'Gözləyir'}
                 </span>
                 <span
                   className={`text-[11px] font-bold px-2.5 py-0.5 rounded-full border ${
@@ -570,15 +654,15 @@ export default function AdminDashboard({
                 !firebaseHealth.adminSdkActive) && (
                 <div className="text-xs text-amber-200/90 flex items-start gap-2 pt-1">
                   <AlertTriangle className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
-                  <div className="space-y-1">
+                  <div className="space-y-1 min-w-0 break-words">
                     {!firebaseHealth.adminSdkActive && (
                       <p>
                         <strong>Təhlükəsizlik (Admin SDK):</strong> Cloud Firestore Rules bağlı olduğu üçün saytın
                         yazıları və şəkilləri oxuyub-yazması üçün{' '}
-                        <code className="text-amber-200 bg-black/40 px-1 py-0.5 rounded">
+                        <code className="text-amber-200 bg-black/40 px-1 py-0.5 rounded break-all">
                           FIREBASE_SERVICE_ACCOUNT_KEY
                         </code>{' '}
-                        açarını əlavə edin (Firebase Storage açmağa ehtiyac yoxdur).{' '}
+                        açarını əlavə edin.{' '}
                         <a
                           href={`https://console.firebase.google.com/project/${firebaseHealth.projectId}/settings/serviceaccounts/adminsdk`}
                           target="_blank"
@@ -612,34 +696,44 @@ export default function AdminDashboard({
               )}
             </div>
 
-            <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2 shrink-0">
               <button
                 type="button"
                 disabled={syncLoading}
                 onClick={() => handleFirebaseAction('seed')}
-                className="flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold bg-amber-500/15 text-amber-300 border border-amber-500/30 hover:bg-amber-500/25 transition disabled:opacity-50"
+                className="flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl text-[11px] sm:text-xs font-semibold bg-amber-500/15 text-amber-300 border border-amber-500/30 hover:bg-amber-500/25 transition disabled:opacity-50"
               >
-                <Database className="w-3.5 h-3.5" />
-                <span>Yazıları Firestore-a Köçür</span>
+                <Database className="w-3.5 h-3.5 shrink-0" />
+                <span className="truncate">Yazıları Köçür</span>
               </button>
 
               <button
                 type="button"
                 disabled={syncLoading}
                 onClick={() => handleFirebaseAction('migrate-images')}
-                className="flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold bg-sky-500/15 text-sky-300 border border-sky-500/30 hover:bg-sky-500/25 transition disabled:opacity-50"
+                className="flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl text-[11px] sm:text-xs font-semibold bg-sky-500/15 text-sky-300 border border-sky-500/30 hover:bg-sky-500/25 transition disabled:opacity-50"
               >
-                <ImageIcon className="w-3.5 h-3.5" />
-                <span>Şəkilləri Firestore-a Köçür</span>
+                <ImageIcon className="w-3.5 h-3.5 shrink-0" />
+                <span className="truncate">Şəkilləri Köçür</span>
+              </button>
+
+              <button
+                type="button"
+                disabled={syncLoading}
+                onClick={() => handleFirebaseAction('translate-posts')}
+                className="flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl text-[11px] sm:text-xs font-semibold bg-purple-500/15 text-purple-300 border border-purple-500/30 hover:bg-purple-500/25 transition disabled:opacity-50"
+              >
+                <Globe className="w-3.5 h-3.5 shrink-0" />
+                <span className="truncate">10 Dilə Tərcümə Et</span>
               </button>
 
               <button
                 type="button"
                 disabled={syncLoading}
                 onClick={refreshFirebaseData}
-                className="flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold bg-slate-800 text-slate-200 border border-slate-700 hover:bg-slate-700 transition disabled:opacity-50"
+                className="flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl text-[11px] sm:text-xs font-semibold bg-slate-800 text-slate-200 border border-slate-700 hover:bg-slate-700 transition disabled:opacity-50"
               >
-                <RefreshCw className={`w-3.5 h-3.5 ${syncLoading ? 'animate-spin' : ''}`} />
+                <RefreshCw className={`w-3.5 h-3.5 shrink-0 ${syncLoading ? 'animate-spin' : ''}`} />
                 <span>Yoxla</span>
               </button>
             </div>
@@ -647,101 +741,119 @@ export default function AdminDashboard({
         </div>
 
         {/* Dashboard Stats */}
-        <div className="grid grid-cols-2 md:grid-cols-5 gap-4 mb-8">
-          <div className="card-luxury p-4">
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 sm:gap-4 mb-6 sm:mb-8">
+          <div className="card-luxury p-3.5 sm:p-4">
             <div className="flex items-center justify-between text-slate-400 text-xs mb-1">
               <span>Məqalələr</span>
               <FileText className="w-4 h-4 text-amber-400" />
             </div>
-            <div className="text-2xl font-bold text-white">{posts.length}</div>
+            <div className="text-xl sm:text-2xl font-bold text-white">{posts.length}</div>
           </div>
 
-          <div className="card-luxury p-4">
+          <div className="card-luxury p-3.5 sm:p-4">
             <div className="flex items-center justify-between text-slate-400 text-xs mb-1">
               <span>Layihələr</span>
               <FolderGit2 className="w-4 h-4 text-amber-400" />
             </div>
-            <div className="text-2xl font-bold text-white">{projects.length}</div>
+            <div className="text-xl sm:text-2xl font-bold text-white">{projects.length}</div>
           </div>
 
-          <div className="card-luxury p-4">
+          <div className="card-luxury p-3.5 sm:p-4">
             <div className="flex items-center justify-between text-slate-400 text-xs mb-1">
               <span>Firestore Şəkillər</span>
               <ImageIcon className="w-4 h-4 text-sky-400" />
             </div>
-            <div className="text-2xl font-bold text-white">{images.length}</div>
+            <div className="text-xl sm:text-2xl font-bold text-white">{images.length}</div>
           </div>
 
-          <div className="card-luxury p-4">
+          <div className="card-luxury p-3.5 sm:p-4">
             <div className="flex items-center justify-between text-slate-400 text-xs mb-1">
-              <span>YouTube Videoları</span>
+              <span>YouTube</span>
               <YouTubeIcon className="w-4 h-4 text-red-400" />
             </div>
-            <div className="text-2xl font-bold text-white">{videos.length}</div>
+            <div className="text-xl sm:text-2xl font-bold text-white">{videos.length}</div>
           </div>
 
-          <div className="card-luxury p-4 col-span-2 md:col-span-1">
+          <div className="card-luxury p-3.5 sm:p-4">
             <div className="flex items-center justify-between text-slate-400 text-xs mb-1">
               <span>Müraciətlər</span>
               <MessageSquare className="w-4 h-4 text-emerald-400" />
             </div>
-            <div className="text-2xl font-bold text-white">{messages.length}</div>
+            <div className="text-xl sm:text-2xl font-bold text-white flex items-center gap-2">
+              <span>{messages.length}</span>
+              {unreadMessagesCount > 0 && (
+                <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-emerald-500 text-black font-extrabold">
+                  +{unreadMessagesCount}
+                </span>
+              )}
+            </div>
+          </div>
+
+          <div className="card-luxury p-3.5 sm:p-4">
+            <div className="flex items-center justify-between text-slate-400 text-xs mb-1">
+              <span>Ölkələr</span>
+              <Globe className="w-4 h-4 text-purple-400" />
+            </div>
+            <div className="text-xl sm:text-2xl font-bold text-white">{countries.length}</div>
           </div>
         </div>
 
         {/* Tabs Navigation */}
-        <div className="flex items-center gap-2 border-b border-slate-800 pb-3 mb-6 overflow-x-auto">
+        <div className="flex items-center gap-2 border-b border-slate-800 pb-3 mb-6 overflow-x-auto -mx-1 px-1">
           <button
             onClick={() => setActiveTab('posts')}
-            className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-semibold transition shrink-0 ${
+            className={`flex items-center gap-2 px-3.5 sm:px-4 py-2 rounded-xl text-xs font-semibold transition shrink-0 ${
               activeTab === 'posts'
                 ? 'bg-amber-500 text-black shadow-lg shadow-amber-500/20'
                 : 'text-slate-400 hover:text-white hover:bg-slate-800/40'
             }`}
           >
             <FileText className="w-4 h-4" />
-            <span>Bloq Yazıları ({posts.length})</span>
+            <span>Bloq ({posts.length})</span>
           </button>
 
           <button
             onClick={() => setActiveTab('projects')}
-            className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-semibold transition shrink-0 ${
+            className={`flex items-center gap-2 px-3.5 sm:px-4 py-2 rounded-xl text-xs font-semibold transition shrink-0 ${
               activeTab === 'projects'
                 ? 'bg-amber-500 text-black shadow-lg shadow-amber-500/20'
                 : 'text-slate-400 hover:text-white hover:bg-slate-800/40'
             }`}
           >
             <FolderGit2 className="w-4 h-4" />
-            <span>Layihələr & Qələbələr ({projects.length})</span>
+            <span>Layihələr ({projects.length})</span>
           </button>
 
           <button
             onClick={() => setActiveTab('media')}
-            className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-semibold transition shrink-0 ${
+            className={`flex items-center gap-2 px-3.5 sm:px-4 py-2 rounded-xl text-xs font-semibold transition shrink-0 ${
               activeTab === 'media'
                 ? 'bg-amber-500 text-black shadow-lg shadow-amber-500/20'
                 : 'text-slate-400 hover:text-white hover:bg-slate-800/40'
             }`}
           >
             <ImageIcon className="w-4 h-4" />
-            <span>Şəkillər / Firestore ({images.length})</span>
+            <span>Şəkillər ({images.length})</span>
           </button>
 
           <button
             onClick={() => setActiveTab('videos')}
-            className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-semibold transition shrink-0 ${
+            className={`flex items-center gap-2 px-3.5 sm:px-4 py-2 rounded-xl text-xs font-semibold transition shrink-0 ${
               activeTab === 'videos'
                 ? 'bg-amber-500 text-black shadow-lg shadow-amber-500/20'
                 : 'text-slate-400 hover:text-white hover:bg-slate-800/40'
             }`}
           >
             <YouTubeIcon className="w-4 h-4" />
-            <span>YouTube Kanalları ({videos.length})</span>
+            <span>YouTube ({videos.length})</span>
           </button>
 
           <button
-            onClick={() => setActiveTab('messages')}
-            className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-semibold transition shrink-0 ${
+            onClick={() => {
+              setActiveTab('messages');
+              setUnreadMessagesCount(0);
+            }}
+            className={`flex items-center gap-2 px-3.5 sm:px-4 py-2 rounded-xl text-xs font-semibold transition shrink-0 ${
               activeTab === 'messages'
                 ? 'bg-amber-500 text-black shadow-lg shadow-amber-500/20'
                 : 'text-slate-400 hover:text-white hover:bg-slate-800/40'
@@ -749,18 +861,35 @@ export default function AdminDashboard({
           >
             <MessageSquare className="w-4 h-4" />
             <span>Müraciətlər ({messages.length})</span>
+            {unreadMessagesCount > 0 && (
+              <span className="px-1.5 py-0.5 rounded-full bg-emerald-500 text-black text-[10px] font-extrabold animate-pulse">
+                {unreadMessagesCount}
+              </span>
+            )}
+          </button>
+
+          <button
+            onClick={() => setActiveTab('analytics')}
+            className={`flex items-center gap-2 px-3.5 sm:px-4 py-2 rounded-xl text-xs font-semibold transition shrink-0 ${
+              activeTab === 'analytics'
+                ? 'bg-amber-500 text-black shadow-lg shadow-amber-500/20'
+                : 'text-slate-400 hover:text-white hover:bg-slate-800/40'
+            }`}
+          >
+            <BarChart3 className="w-4 h-4" />
+            <span>Statistika ({countries.length})</span>
           </button>
 
           <button
             onClick={() => setActiveTab('automation')}
-            className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-semibold transition shrink-0 ${
+            className={`flex items-center gap-2 px-3.5 sm:px-4 py-2 rounded-xl text-xs font-semibold transition shrink-0 ${
               activeTab === 'automation'
                 ? 'bg-amber-500 text-black shadow-lg shadow-amber-500/20'
                 : 'text-slate-400 hover:text-white hover:bg-slate-800/40'
             }`}
           >
             <Bot className="w-4 h-4" />
-            <span>n8n Avtomatlaşdırma</span>
+            <span>n8n</span>
           </button>
         </div>
 
@@ -769,14 +898,15 @@ export default function AdminDashboard({
           <div className="space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
-                <h2 className="text-lg font-bold text-white">Atəş Bloq Yazıları (Firestore)</h2>
+                <h2 className="text-base sm:text-lg font-bold text-white">Atəş Bloq Yazıları (Firestore)</h2>
                 <p className="text-[11px] text-slate-400">
-                  Admin paneldə yalnız həqiqi ziyarətçi izlənmələri və real bəyənmələr göstərilir.
+                  Admin paneldə yalnız kliklənib açılan həqiqi ziyarətçi izlənmələri və real bəyənmələr göstərilir.
                 </p>
               </div>
               <button
                 onClick={() => {
                   setSlugManuallyEdited(false);
+                  setPostPreviewMode(false);
                   setEditingPost({
                     title: '',
                     slug: '',
@@ -787,11 +917,14 @@ export default function AdminDashboard({
                     tags: ['AI', 'Automation'],
                     readTime: '5 dəqiqə',
                     published: true,
+                    youtubeUrl: '',
+                    youtubePlacement: 'end',
+                    autoTranslate: true,
                     dateLocal: toBakuDatetimeLocal(),
                   });
                   setPostModalOpen(true);
                 }}
-                className="gold-button px-4 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5"
+                className="gold-button px-4 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 w-full sm:w-auto justify-center"
               >
                 <Plus className="w-4 h-4" />
                 <span>Yeni Məqalə Əlavə Et</span>
@@ -802,12 +935,13 @@ export default function AdminDashboard({
               {posts.map((post) => {
                 const postUrl = `https://www.atesh.site/bloq/${post.slug}`;
                 const isCopied = copiedPath === `post-${post.slug}`;
+                const langCount = Math.max(1, Object.keys(post.translations || {}).length);
                 return (
                   <div
                     key={post.id}
-                    className="card-luxury p-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4"
+                    className="card-luxury p-3.5 sm:p-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 sm:gap-4"
                   >
-                    <div className="flex items-start gap-4 min-w-0 flex-1">
+                    <div className="flex items-start gap-3 sm:gap-4 min-w-0 w-full flex-1">
                       {post.coverImage && (
                         <div className="w-20 h-14 rounded-lg overflow-hidden border border-slate-800 shrink-0 bg-slate-900 hidden sm:block">
                           {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -818,8 +952,8 @@ export default function AdminDashboard({
                           />
                         </div>
                       )}
-                      <div className="space-y-1.5 min-w-0 flex-1">
-                        <div className="flex flex-wrap items-center gap-2">
+                      <div className="space-y-1.5 min-w-0 w-full flex-1">
+                        <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
                           <span className="badge-gold text-[10px] px-2 py-0.5 rounded-full font-bold">
                             {post.category}
                           </span>
@@ -828,30 +962,40 @@ export default function AdminDashboard({
                             {formatBlogDate(post.createdAt, 'az', 'short')}
                           </span>
                           <span className="text-[11px] text-slate-400">• {post.readTime}</span>
-                          <span className="inline-flex items-center gap-1 text-[11px] px-2 py-0.5 rounded-md bg-sky-500/10 border border-sky-500/25 text-sky-300 font-semibold">
+                          <span className="inline-flex items-center gap-1 text-[10px] sm:text-[11px] px-2 py-0.5 rounded-md bg-sky-500/10 border border-sky-500/25 text-sky-300 font-semibold">
                             <Eye className="w-3 h-3" />
                             Real Baxış: {post.realViews ?? 0}
                           </span>
-                          <span className="inline-flex items-center gap-1 text-[11px] px-2 py-0.5 rounded-md bg-rose-500/10 border border-rose-500/25 text-rose-300 font-semibold">
+                          <span className="inline-flex items-center gap-1 text-[10px] sm:text-[11px] px-2 py-0.5 rounded-md bg-rose-500/10 border border-rose-500/25 text-rose-300 font-semibold">
                             <Heart className="w-3 h-3" />
                             Real Bəyənmə: {post.realLikes ?? 0}
                           </span>
+                          <span className="inline-flex items-center gap-1 text-[10px] sm:text-[11px] px-2 py-0.5 rounded-md bg-purple-500/10 border border-purple-500/25 text-purple-300 font-semibold">
+                            <Globe className="w-3 h-3" />
+                            {langCount} dil
+                          </span>
+                          {post.youtubeUrl && (
+                            <span className="inline-flex items-center gap-1 text-[10px] sm:text-[11px] px-2 py-0.5 rounded-md bg-red-500/10 border border-red-500/25 text-red-300 font-semibold">
+                              <YouTubeIcon className="w-3 h-3" />
+                              AZ Video
+                            </span>
+                          )}
                         </div>
-                        <h3 className="font-bold text-white text-base">{post.title}</h3>
+                        <h3 className="font-bold text-white text-sm sm:text-base break-words">{post.title}</h3>
                         <p className="text-xs text-slate-400 line-clamp-1">{post.excerpt}</p>
-                        <div className="flex flex-wrap items-center gap-2 pt-0.5">
+                        <div className="flex flex-wrap items-center gap-2 pt-0.5 min-w-0">
                           <a
                             href={`/bloq/${post.slug}`}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="text-[11px] text-amber-400/90 hover:text-amber-300 font-mono truncate max-w-full underline underline-offset-2"
+                            className="text-[11px] text-amber-400/90 hover:text-amber-300 font-mono break-all sm:truncate max-w-full underline underline-offset-2"
                           >
                             {postUrl}
                           </a>
                           <button
                             type="button"
                             onClick={() => handleCopyPostLink(post.slug)}
-                            className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-[10px] text-slate-200 transition"
+                            className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-[10px] text-slate-200 transition shrink-0"
                             title="Paylaşım linkini kopyala"
                           >
                             {isCopied ? (
@@ -865,7 +1009,7 @@ export default function AdminDashboard({
                       </div>
                     </div>
 
-                    <div className="flex items-center gap-2 shrink-0">
+                    <div className="flex items-center justify-end gap-2 shrink-0 w-full sm:w-auto pt-2 sm:pt-0 border-t sm:border-t-0 border-slate-800/80">
                       <a
                         href={`/bloq/${post.slug}`}
                         target="_blank"
@@ -878,8 +1022,11 @@ export default function AdminDashboard({
                       <button
                         onClick={() => {
                           setSlugManuallyEdited(true);
+                          setPostPreviewMode(false);
                           setEditingPost({
                             ...post,
+                            autoTranslate: true,
+                            youtubePlacement: post.youtubePlacement || 'end',
                             dateLocal: toBakuDatetimeLocal(post.createdAt),
                           });
                           setPostModalOpen(true);
@@ -1190,7 +1337,29 @@ export default function AdminDashboard({
         {/* TAB 5: MESSAGES */}
         {activeTab === 'messages' && (
           <div className="space-y-4">
-            <h2 className="text-lg font-bold text-white">Saytdan Daxil Olan Müraciətlər (Firestore)</h2>
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h2 className="text-base sm:text-lg font-bold text-white flex items-center gap-2">
+                  <span>Saytdan Daxil Olan Müraciətlər</span>
+                  <span className="inline-flex items-center gap-1.5 text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-500/30 text-emerald-400">
+                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
+                    Canlı (Real-Time)
+                  </span>
+                </h2>
+                <p className="text-[11px] text-slate-400 mt-0.5">
+                  Hər 6 saniyədən bir avtomatik yoxlanılır və yeni mesajlar anında burada görünür.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={syncLiveFeeds}
+                className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-semibold text-slate-200 transition"
+              >
+                <RefreshCw className="w-3.5 h-3.5" />
+                <span>Yenilə</span>
+              </button>
+            </div>
+
             {messages.length === 0 ? (
               <div className="card-luxury p-8 text-center text-slate-400 text-sm">
                 Hələ heç bir əlaqə müraciəti qeydə alınmayıb.
@@ -1198,10 +1367,10 @@ export default function AdminDashboard({
             ) : (
               <div className="space-y-3">
                 {messages.map((m) => (
-                  <div key={m.id} className="card-luxury p-5 space-y-2">
-                    <div className="flex items-center justify-between gap-2">
-                      <h3 className="font-bold text-white text-base">{m.name}</h3>
-                      <div className="flex items-center gap-3">
+                  <div key={m.id} className="card-luxury p-4 sm:p-5 space-y-2">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <h3 className="font-bold text-white text-sm sm:text-base break-words">{m.name}</h3>
+                      <div className="flex items-center gap-2.5 shrink-0">
                         <span className="text-[11px] text-slate-400">
                           {new Date(m.createdAt).toLocaleString('az-AZ')}
                         </span>
@@ -1214,10 +1383,10 @@ export default function AdminDashboard({
                         </button>
                       </div>
                     </div>
-                    <div className="text-xs text-amber-400 font-semibold">
+                    <div className="text-xs text-amber-400 font-semibold break-words">
                       Əlaqə: {m.contactInfo} {m.subject && `• Mövzu: ${m.subject}`}
                     </div>
-                    <p className="text-sm text-slate-300 bg-[#070910] p-3 rounded-lg border border-slate-800 whitespace-pre-line">
+                    <p className="text-xs sm:text-sm text-slate-300 bg-[#070910] p-3 rounded-lg border border-slate-800 whitespace-pre-line break-words">
                       {m.message}
                     </p>
                   </div>
@@ -1227,7 +1396,112 @@ export default function AdminDashboard({
           </div>
         )}
 
-        {/* TAB 6: AUTOMATION & N8N */}
+        {/* TAB 6: COUNTRY ANALYTICS */}
+        {activeTab === 'analytics' && (
+          <div className="space-y-5">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h2 className="text-base sm:text-lg font-bold text-white flex items-center gap-2">
+                  <BarChart3 className="w-5 h-5 text-amber-400" />
+                  <span>Ölkələr üzrə Oxunma və Giriş Statistikası</span>
+                </h2>
+                <p className="text-[11px] text-slate-400 mt-0.5">
+                  Saytı və bloq yazılarını hansı ölkələrdən neçə nəfərin oxuduğunu real vaxtda izləyin.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={syncLiveFeeds}
+                className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-semibold text-slate-200 transition"
+              >
+                <RefreshCw className="w-3.5 h-3.5" />
+                <span>Yenilə</span>
+              </button>
+            </div>
+
+            {(() => {
+              const totalVisitors = countries.reduce((acc, c) => acc + c.visitors, 0);
+              const totalReads = countries.reduce((acc, c) => acc + c.articleReads, 0);
+              const totalEvents = Math.max(1, totalVisitors + totalReads);
+
+              return (
+                <>
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4">
+                    <div className="card-luxury p-4">
+                      <span className="text-xs text-slate-400">Ümumi Ziyarətçi (Sayt)</span>
+                      <div className="text-2xl font-black text-white mt-1">
+                        {totalVisitors.toLocaleString()}
+                      </div>
+                    </div>
+                    <div className="card-luxury p-4">
+                      <span className="text-xs text-slate-400">Ümumi Bloq Oxunuşu</span>
+                      <div className="text-2xl font-black text-amber-400 mt-1">
+                        {totalReads.toLocaleString()}
+                      </div>
+                    </div>
+                    <div className="card-luxury p-4">
+                      <span className="text-xs text-slate-400">Əhatə Olunan Ölkələr</span>
+                      <div className="text-2xl font-black text-purple-300 mt-1">
+                        {countries.length}
+                      </div>
+                    </div>
+                  </div>
+
+                  {countries.length === 0 ? (
+                    <div className="card-luxury p-8 text-center text-slate-400 text-sm">
+                      Hələ ölkə statistikası qeydə alınmayıb. Ziyarətçilər daxil olduqca avtomatik burada toplanacaq.
+                    </div>
+                  ) : (
+                    <div className="card-luxury p-4 sm:p-5 space-y-3">
+                      {countries.map((item) => {
+                        const meta = getCountryMeta(item.code);
+                        const sum = item.visitors + item.articleReads;
+                        const pct = Math.min(100, Math.round((sum / totalEvents) * 100));
+                        return (
+                          <div
+                            key={item.code}
+                            className="p-3 rounded-xl bg-[#070910] border border-slate-800/80 space-y-2"
+                          >
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                              <div className="flex items-center gap-2.5">
+                                <span className="text-lg leading-none" aria-hidden="true">
+                                  {meta.flag}
+                                </span>
+                                <span className="font-bold text-white text-sm">{meta.name}</span>
+                                <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-slate-800 text-slate-400">
+                                  {item.code}
+                                </span>
+                              </div>
+                              <div className="flex flex-wrap items-center gap-3 text-xs">
+                                <span className="text-slate-300">
+                                  Sayta giriş: <strong className="text-white">{item.visitors}</strong>
+                                </span>
+                                <span className="text-amber-300">
+                                  Bloq oxunuşu: <strong>{item.articleReads}</strong>
+                                </span>
+                                <span className="text-[11px] text-slate-400 font-mono">
+                                  {pct}%
+                                </span>
+                              </div>
+                            </div>
+                            <div className="w-full h-1.5 rounded-full bg-slate-800 overflow-hidden">
+                              <div
+                                className="h-full bg-gradient-to-r from-amber-400 to-yellow-500 rounded-full transition-all"
+                                style={{ width: `${Math.max(4, pct)}%` }}
+                              />
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+                </>
+              );
+            })()}
+          </div>
+        )}
+
+        {/* TAB 7: AUTOMATION & N8N */}
         {activeTab === 'automation' && (
           <div className="space-y-6">
             <div>
@@ -1236,16 +1510,16 @@ export default function AdminDashboard({
                 n8n Webhook və Avtomatlaşdırma İnterfeysi
               </h2>
               <p className="text-xs text-slate-400 mt-1">
-                Saytınız n8n, Zapier və ya xüsusi süni intellekt botları ilə tam inteqrasiyaya hazırdır (avtomatik Firebase Firestore-a yazır).
+                Saytınız n8n, Zapier və ya xüsusi süni intellekt botları ilə tam inteqrasiyaya hazırdır (avtomatik Cloud Firestore-a yazır və 10 dilə tərcümə edir).
               </p>
             </div>
 
-            <div className="card-luxury p-6 space-y-4">
+            <div className="card-luxury p-4 sm:p-6 space-y-4">
               <h3 className="font-bold text-white text-sm flex items-center gap-2">
                 <Code className="w-4 h-4 text-amber-400" />
                 Aktiv Webhook Endpoint
               </h3>
-              <div className="p-3 rounded-xl bg-black/60 border border-slate-800 text-xs font-mono text-amber-300">
+              <div className="p-3 rounded-xl bg-black/60 border border-slate-800 text-xs font-mono text-amber-300 overflow-x-auto">
                 POST /api/webhook/n8n
               </div>
 
@@ -1253,7 +1527,7 @@ export default function AdminDashboard({
                 <p>
                   <strong>Tələb olunan Təhlükəsizlik Header-i:</strong>
                 </p>
-                <code className="block p-2 rounded bg-slate-900 text-slate-300 font-mono text-[11px]">
+                <code className="block p-2 rounded bg-slate-900 text-slate-300 font-mono text-[11px] overflow-x-auto">
                   x-n8n-api-key: [process.env.N8N_API_KEY]
                 </code>
               </div>
@@ -1270,7 +1544,9 @@ export default function AdminDashboard({
     "slug": "avtomatik-ai-bloq-yazisi",
     "excerpt": "n8n tərəfindən avtomatik generasiya edilmiş məqalə.",
     "content": "Buraya məqalə mətni daxil edilir...",
-    "coverImage": "https://firebasestorage.googleapis.com/...",
+    "coverImage": "/api/media/...",
+    "youtubeUrl": "https://www.youtube.com/watch?v=...",
+    "youtubePlacement": "end",
     "category": "Süni İntellekt",
     "tags": ["AI", "Automation"],
     "readTime": "4 dəqiqə"
@@ -1285,9 +1561,9 @@ export default function AdminDashboard({
 
       {/* POST MODAL */}
       {postModalOpen && editingPost && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm overflow-y-auto">
-          <div className="relative w-full max-w-2xl bg-[#0c0e18] border border-amber-500/30 rounded-2xl p-6 shadow-2xl my-8 max-h-[92vh] overflow-y-auto">
-            <h3 className="text-lg font-bold text-white mb-4">
+        <div className="fixed inset-0 z-50 flex items-start sm:items-center justify-center p-2.5 sm:p-4 bg-black/80 backdrop-blur-sm overflow-y-auto">
+          <div className="relative w-full max-w-2xl bg-[#0c0e18] border border-amber-500/30 rounded-2xl p-4 sm:p-6 shadow-2xl my-2 sm:my-8 max-h-[92dvh] overflow-y-auto">
+            <h3 className="text-base sm:text-lg font-bold text-white mb-4">
               {editingPost.id ? 'Məqaləni Redaktə Et' : 'Yeni Məqalə Əlavə Et'}
             </h3>
 
@@ -1521,6 +1797,55 @@ export default function AdminDashboard({
                 )}
               </div>
 
+              <div className="p-3.5 rounded-xl bg-[#070910] border border-red-500/20 space-y-3">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-300 mb-1">
+                      YouTube Video Linki (Yalnız Azərbaycanda görünəcək — istəyə bağlı)
+                    </label>
+                    <input
+                      type="text"
+                      value={editingPost.youtubeUrl || ''}
+                      onChange={(e) => setEditingPost({ ...editingPost, youtubeUrl: e.target.value })}
+                      placeholder="https://youtube.com/watch?v=... və ya youtu.be/..."
+                      className="w-full px-3 py-2 rounded-lg bg-[#090b14] border border-slate-700 text-white text-sm font-mono"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-300 mb-1">
+                      Videonun Məqalədəki Yeri
+                    </label>
+                    <select
+                      value={editingPost.youtubePlacement || 'end'}
+                      onChange={(e) =>
+                        setEditingPost({
+                          ...editingPost,
+                          youtubePlacement: e.target.value === 'middle' ? 'middle' : 'end',
+                        })
+                      }
+                      className="w-full px-3 py-2 rounded-lg bg-[#090b14] border border-slate-700 text-white text-sm"
+                    >
+                      <option value="end">Yazının sonunda tövsiyə et</option>
+                      <option value="middle">Yazının ortasında göstər</option>
+                    </select>
+                  </div>
+                </div>
+
+                <label className="flex items-start gap-2.5 text-xs text-slate-300 cursor-pointer select-none pt-1">
+                  <input
+                    type="checkbox"
+                    checked={editingPost.autoTranslate !== false}
+                    onChange={(e) =>
+                      setEditingPost({ ...editingPost, autoTranslate: e.target.checked })
+                    }
+                    className="mt-0.5 rounded border-slate-600 bg-[#090b14] text-amber-500 focus:ring-amber-500"
+                  />
+                  <span>
+                    Yadda saxlayanda məqaləni avtomatik 10 dilə tərcümə et (hər dilə uyğun URL slug və SEO ilə birlikdə)
+                  </span>
+                </label>
+              </div>
+
               <div className="flex items-center justify-end gap-3 pt-3">
                 <button
                   type="button"
@@ -1547,14 +1872,14 @@ export default function AdminDashboard({
 
       {/* PROJECT MODAL */}
       {projectModalOpen && editingProject && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm overflow-y-auto">
-          <div className="relative w-full max-w-2xl bg-[#0c0e18] border border-amber-500/30 rounded-2xl p-6 shadow-2xl my-8 max-h-[92vh] overflow-y-auto">
+        <div className="fixed inset-0 z-50 flex items-start sm:items-center justify-center p-2.5 sm:p-4 bg-black/80 backdrop-blur-sm overflow-y-auto">
+          <div className="relative w-full max-w-2xl bg-[#0c0e18] border border-amber-500/30 rounded-2xl p-4 sm:p-6 shadow-2xl my-2 sm:my-8 max-h-[92dvh] overflow-y-auto">
             <h3 className="text-lg font-bold text-white mb-4">
               {editingProject.id ? 'Layihəni Redaktə Et' : 'Yeni Layihə Əlavə Et'}
             </h3>
 
             <form onSubmit={handleSaveProject} className="space-y-4">
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="block text-xs font-semibold text-slate-300 mb-1">Layihə Adı *</label>
                   <input
@@ -1589,7 +1914,7 @@ export default function AdminDashboard({
                 />
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="block text-xs font-semibold text-slate-300 mb-1">Kateqoriya</label>
                   <input
@@ -1624,7 +1949,7 @@ export default function AdminDashboard({
                 onUploaded={(item) => setImages((prev) => [item, ...prev])}
               />
 
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="block text-xs font-semibold text-slate-300 mb-1">Canlı Link</label>
                   <input
@@ -1709,8 +2034,8 @@ export default function AdminDashboard({
 
       {/* VIDEO MODAL */}
       {videoModalOpen && editingVideo && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm overflow-y-auto">
-          <div className="relative w-full max-w-lg bg-[#0c0e18] border border-amber-500/30 rounded-2xl p-6 shadow-2xl my-8">
+        <div className="fixed inset-0 z-50 flex items-start sm:items-center justify-center p-2.5 sm:p-4 bg-black/80 backdrop-blur-sm overflow-y-auto">
+          <div className="relative w-full max-w-lg bg-[#0c0e18] border border-amber-500/30 rounded-2xl p-4 sm:p-6 shadow-2xl my-2 sm:my-8 max-h-[92dvh] overflow-y-auto">
             <h3 className="text-lg font-bold text-white mb-4">
               {editingVideo.id ? 'Videonu Redaktə Et' : 'Yeni YouTube Video Əlavə Et'}
             </h3>

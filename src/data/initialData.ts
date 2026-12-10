@@ -1,4 +1,5 @@
 import { Post, Project, YouTubeVideo } from '@/types';
+import initialPostTranslations from './initialPostTranslations.json';
 
 export const initialProjects: Project[] = [
   {
@@ -110,7 +111,8 @@ export const initialProjects: Project[] = [
   },
 ];
 
-export const initialPosts: Post[] = [
+export const initialPosts: Post[] = (
+  [
   {
     id: 'post-1',
     slug: 'ai-agentleri-ve-n8n-avtomatlasdirma',
@@ -195,7 +197,11 @@ TransportTech hakatonunda qazandığımız 1-ci yer (4444 AZN) və SAF 2025 VEX 
     createdAt: '2026-02-14T18:00:00.000Z',
     updatedAt: '2026-02-14T18:00:00.000Z',
   },
-];
+] as Post[]
+).map((post) => ({
+  ...post,
+  translations: (initialPostTranslations as Record<string, Post['translations']>)[post.id],
+}));
 
 export const initialVideos: YouTubeVideo[] = [
   {

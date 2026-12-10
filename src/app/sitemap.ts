@@ -1,6 +1,8 @@
 import { MetadataRoute } from 'next';
 import { getAllPosts, getAllProjects } from '@/lib/db';
 import { SITE_CONFIG, slugifyTag } from '@/lib/seo';
+import { buildHreflangMap, SUPPORTED_LOCALES } from '@/lib/i18n/config';
+import { getAllPostSlugsMap } from '@/lib/blog-translator';
 
 export const dynamic = 'force-dynamic';
 
@@ -23,12 +25,22 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       changeFrequency: 'daily',
       priority: 1.0,
       images: [`${baseUrl}/images/atesh-baliyev.png`, `${baseUrl}/images/logo.png`],
+      alternates: {
+        languages: buildHreflangMap((l) => `/${l}`, baseUrl, '/'),
+      },
     },
     {
       url: `${baseUrl}/bloq`,
       lastModified: new Date(),
       changeFrequency: 'daily',
       priority: 0.95,
+      alternates: {
+        languages: buildHreflangMap(
+          (l) => (l === 'az' ? '/bloq' : `/${l}/bloq`),
+          baseUrl,
+          '/bloq'
+        ),
+      },
     },
     {
       url: `${baseUrl}/layiheler`,
@@ -62,20 +74,71 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     },
   ];
 
+  // Multilingual homepages and blog portals for all 10 languages
+  const localeHomeRoutes: MetadataRoute.Sitemap = SUPPORTED_LOCALES.map((loc) => ({
+    url: `${baseUrl}/${loc}`,
+    lastModified: new Date(),
+    changeFrequency: 'daily',
+    priority: 0.9,
+    alternates: {
+      languages: buildHreflangMap((l) => `/${l}`, baseUrl, '/'),
+    },
+  }));
+
+  const localeBlogRoutes: MetadataRoute.Sitemap = SUPPORTED_LOCALES.map((loc) => ({
+    url: `${baseUrl}/${loc}/bloq`,
+    lastModified: new Date(),
+    changeFrequency: 'daily',
+    priority: 0.92,
+    alternates: {
+      languages: buildHreflangMap(
+        (l) => (l === 'az' ? '/bloq' : `/${l}/bloq`),
+        baseUrl,
+        '/bloq'
+      ),
+    },
+  }));
+
   const publishedPosts = posts.filter((post) => post.published !== false);
 
-  const postRoutes: MetadataRoute.Sitemap = publishedPosts.map((post) => ({
-    url: `${baseUrl}/bloq/${post.slug}`,
-    lastModified: new Date(post.updatedAt || post.createdAt),
-    changeFrequency: 'weekly',
-    priority: 0.9,
-    images: post.coverImage ? [escapeXmlUrl(post.coverImage)] : undefined,
-  }));
+  const postRoutes: MetadataRoute.Sitemap = publishedPosts.flatMap((post) => {
+    const slugsMap = getAllPostSlugsMap(post);
+    const languages = buildHreflangMap(
+      (l) => (l === 'az' ? `/bloq/${post.slug}` : `/${l}/bloq/${slugsMap[l]}`),
+      baseUrl,
+      `/bloq/${post.slug}`
+    );
+    const images = post.coverImage ? [escapeXmlUrl(post.coverImage)] : undefined;
+    const lastModified = new Date(post.updatedAt || post.createdAt);
+
+    const canonicalEntry: MetadataRoute.Sitemap[number] = {
+      url: `${baseUrl}/bloq/${post.slug}`,
+      lastModified,
+      changeFrequency: 'weekly',
+      priority: 0.9,
+      images,
+      alternates: { languages },
+    };
+
+    const localizedEntries: MetadataRoute.Sitemap = SUPPORTED_LOCALES.map((loc) => ({
+      url: `${baseUrl}/${loc}/bloq/${slugsMap[loc]}`,
+      lastModified,
+      changeFrequency: 'weekly',
+      priority: 0.88,
+      images,
+      alternates: { languages },
+    }));
+
+    return [canonicalEntry, ...localizedEntries];
+  });
 
   const uniqueTagSlugs = Array.from(
     new Set(
       publishedPosts
-        .flatMap((post) => post.tags || [])
+        .flatMap((post) => [
+          ...(post.tags || []),
+          ...Object.values(post.translations || {}).flatMap((tr) => tr?.tags || []),
+        ])
         .map((tag) => slugifyTag(tag))
         .filter(Boolean)
     )
@@ -96,5 +159,12 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     images: project.imageUrl ? [escapeXmlUrl(project.imageUrl)] : undefined,
   }));
 
-  return [...staticRoutes, ...postRoutes, ...tagRoutes, ...projectRoutes];
+  return [
+    ...staticRoutes,
+    ...localeHomeRoutes,
+    ...localeBlogRoutes,
+    ...postRoutes,
+    ...tagRoutes,
+    ...projectRoutes,
+  ];
 }

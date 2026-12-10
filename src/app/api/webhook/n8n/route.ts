@@ -4,6 +4,9 @@ import { verifyN8nWebhookKey } from '@/lib/auth';
 import { savePost, saveVideo, saveProject } from '@/lib/db';
 import { sanitizeSafeUrl } from '@/lib/security';
 import { slugifyText } from '@/lib/seo';
+import { translatePostToAllLocales } from '@/lib/blog-translator';
+
+export const maxDuration = 60;
 
 const DEFAULT_POST_IMAGE =
   'https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?auto=format&fit=crop&w=1200&q=80';
@@ -32,10 +35,31 @@ export async function POST(request: Request) {
     }
 
     if (type === 'post') {
+      const cleanSlug = slugifyText(String(data.slug || data.title || '')) || `post-${Date.now()}`;
+      const tags = Array.isArray(data.tags) ? data.tags : ['AI'];
+      let translations = data.translations;
+      if (!translations && data.title && data.content) {
+        try {
+          translations = await translatePostToAllLocales({
+            slug: cleanSlug,
+            title: String(data.title),
+            excerpt: String(data.excerpt || ''),
+            content: String(data.content),
+            category: String(data.category || 'Süni İntellekt'),
+            tags,
+            readTime: String(data.readTime || '5 dəqiqə'),
+          });
+        } catch {
+          // Proceed cleanly without blocking webhook
+        }
+      }
       const normalizedPost = {
         ...data,
-        slug: slugifyText(String(data.slug || data.title || '')) || `post-${Date.now()}`,
+        slug: cleanSlug,
         coverImage: sanitizeSafeUrl(data.coverImage, DEFAULT_POST_IMAGE),
+        youtubeUrl: data.youtubeUrl ? sanitizeSafeUrl(data.youtubeUrl, '') : undefined,
+        youtubePlacement: data.youtubePlacement === 'middle' ? 'middle' : 'end',
+        translations,
       };
       const saved = await savePost(normalizedPost);
       revalidatePath('/', 'layout');

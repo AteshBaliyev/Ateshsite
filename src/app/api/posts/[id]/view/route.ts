@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { incrementPostRealView } from '@/lib/db';
+import { extractCountryFromRequest, recordCountryAnalytics } from '@/lib/analytics';
 import { checkRateLimit, getClientIp } from '@/lib/security';
 
 interface RouteParams {
@@ -19,7 +20,12 @@ export async function POST(request: Request, { params }: RouteParams) {
       return NextResponse.json({ error: 'Post ID tələb olunur' }, { status: 400 });
     }
 
-    const realViews = await incrementPostRealView(id);
+    const country = extractCountryFromRequest(request);
+    const [realViews] = await Promise.all([
+      incrementPostRealView(id),
+      recordCountryAnalytics(country, 'article_read'),
+    ]);
+
     return NextResponse.json({ success: true, realViews });
   } catch (err) {
     console.error('View tracking error:', err);

@@ -1,4 +1,7 @@
+import type { Metadata } from 'next';
 import { getAllPosts, getAllProjects, getAllVideos } from '@/lib/db';
+import { buildHreflangMap } from '@/lib/i18n/config';
+import { SITE_CONFIG } from '@/lib/seo';
 import Hero from '@/components/Hero';
 import AteshStudioSection from '@/components/AteshStudioSection';
 import AboutSection from '@/components/AboutSection';
@@ -8,6 +11,13 @@ import BlogSection from '@/components/BlogSection';
 import ContactSection from '@/components/ContactSection';
 
 export const dynamic = 'force-dynamic';
+
+export const metadata: Metadata = {
+  alternates: {
+    canonical: SITE_CONFIG.url,
+    languages: buildHreflangMap((l) => `/${l}`, SITE_CONFIG.url, '/'),
+  },
+};
 
 export default async function HomePage() {
   const [posts, projects, videos] = await Promise.all([

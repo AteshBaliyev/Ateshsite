@@ -1,4 +1,4 @@
-import type { Locale } from '@/lib/translations';
+import { LOCALE_OPTION_MAP, type Locale } from '@/lib/i18n/config';
 
 const AZ_MONTHS_SHORT = [
   'Yan',
@@ -141,8 +141,20 @@ export function formatBlogDate(
     return `${day} ${month} ${year}`;
   }
 
-  const month = style === 'long' ? AZ_MONTHS_LONG[monthIndex] : AZ_MONTHS_SHORT[monthIndex];
-  return `${day} ${month} ${year}`;
+  if (locale === 'az') {
+    const month = style === 'long' ? AZ_MONTHS_LONG[monthIndex] : AZ_MONTHS_SHORT[monthIndex];
+    return `${day} ${month} ${year}`;
+  }
+
+  const parsed = dateInput ? new Date(dateInput) : new Date();
+  const safeDate = Number.isNaN(parsed.getTime()) ? new Date() : parsed;
+  const bcp47 = LOCALE_OPTION_MAP[locale]?.bcp47 || 'en-US';
+  return new Intl.DateTimeFormat(bcp47, {
+    timeZone: 'Asia/Baku',
+    year: 'numeric',
+    month: style === 'long' ? 'long' : 'short',
+    day: 'numeric',
+  }).format(safeDate);
 }
 
 /**

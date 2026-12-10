@@ -4,6 +4,9 @@ import { verifyAdminSession } from '@/lib/auth';
 import { getAllPosts, savePost, deletePost } from '@/lib/db';
 import { sanitizeSafeUrl } from '@/lib/security';
 import { slugifyText } from '@/lib/seo';
+import { translatePostToAllLocales } from '@/lib/blog-translator';
+
+export const maxDuration = 60;
 
 const DEFAULT_POST_IMAGE =
   'https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?auto=format&fit=crop&w=1200&q=80';
@@ -26,7 +29,22 @@ export async function POST(request: Request) {
 
   try {
     const body = await request.json();
-    const { title, slug, excerpt, content, coverImage, category, tags, readTime, published, id, createdAt } = body;
+    const {
+      title,
+      slug,
+      excerpt,
+      content,
+      coverImage,
+      category,
+      tags,
+      readTime,
+      published,
+      id,
+      createdAt,
+      youtubeUrl,
+      youtubePlacement,
+      autoTranslate,
+    } = body;
 
     if (!title || !content) {
       return NextResponse.json(
@@ -40,19 +58,56 @@ export async function POST(request: Request) {
       createdAt && !Number.isNaN(new Date(String(createdAt)).getTime())
         ? new Date(String(createdAt)).toISOString()
         : undefined;
+    const normalizedTags = Array.isArray(tags)
+      ? tags.map((t) => String(t).trim()).filter(Boolean)
+      : tags
+        ? String(tags)
+            .split(',')
+            .map((t) => t.trim())
+            .filter(Boolean)
+        : ['AI'];
+    const cleanCategory = category || 'Süni İntellekt';
+    const cleanExcerpt = excerpt || '';
+    const cleanReadTime = readTime || '5 dəqiqə';
+    const cleanYoutubeUrl = youtubeUrl ? sanitizeSafeUrl(youtubeUrl, '') : '';
+    const cleanPlacement = youtubePlacement === 'middle' ? 'middle' : 'end';
+
+    let translations = undefined;
+    if (autoTranslate !== false) {
+      try {
+        translations = await translatePostToAllLocales(
+          {
+            slug: cleanSlug,
+            title,
+            excerpt: cleanExcerpt,
+            content,
+            category: cleanCategory,
+            tags: normalizedTags,
+            readTime: cleanReadTime,
+          },
+          undefined,
+          true
+        );
+      } catch (trErr) {
+        console.warn('Auto-translate fallback on post save:', trErr);
+      }
+    }
 
     const saved = await savePost({
       id,
       title,
       slug: cleanSlug,
-      excerpt: excerpt || '',
+      excerpt: cleanExcerpt,
       content,
       coverImage: sanitizeSafeUrl(coverImage, DEFAULT_POST_IMAGE),
-      category: category || 'Süni İntellekt',
-      tags: Array.isArray(tags) ? tags : (tags ? String(tags).split(',').map((t) => t.trim()).filter(Boolean) : ['AI']),
-      readTime: readTime || '5 dəqiqə',
+      category: cleanCategory,
+      tags: normalizedTags,
+      readTime: cleanReadTime,
       published: published !== false,
       views: 0,
+      youtubeUrl: cleanYoutubeUrl || undefined,
+      youtubePlacement: cleanYoutubeUrl ? cleanPlacement : undefined,
+      translations,
       createdAt: validCreatedAt,
     });
 
