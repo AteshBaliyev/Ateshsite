@@ -80,10 +80,21 @@ export function getAdminApp(): App | null {
   );
 }
 
+let adminFirestoreConfigured = false;
+
 export function getAdminFirestore(): Firestore | null {
   const app = getAdminApp();
   if (!app) return null;
-  return getFirestore(app);
+  const db = getFirestore(app);
+  if (!adminFirestoreConfigured) {
+    adminFirestoreConfigured = true;
+    try {
+      db.settings({ ignoreUndefinedProperties: true });
+    } catch {
+      // Settings already applied across hot reloads
+    }
+  }
+  return db;
 }
 
 export function getAdminStorageBucket(): Bucket | null {

@@ -182,9 +182,9 @@ export async function translatePostToLocale(
       category: post.category,
       tags: post.tags || [],
       readTime: post.readTime || '5 dəqiqə',
-      secondaryImageCaption: post.secondaryImageCaption || undefined,
-      calloutTitle: post.calloutTitle || undefined,
-      calloutBody: post.calloutBody || undefined,
+      ...(post.secondaryImageCaption ? { secondaryImageCaption: post.secondaryImageCaption } : {}),
+      ...(post.calloutTitle ? { calloutTitle: post.calloutTitle } : {}),
+      ...(post.calloutBody ? { calloutBody: post.calloutBody } : {}),
     };
   }
 
@@ -235,9 +235,11 @@ export async function translatePostToLocale(
     category,
     tags: tags.length > 0 ? tags : post.tags || ['AI'],
     readTime: formatLocalizedReadTime(post.readTime || '5 dəqiqə', targetLocale),
-    secondaryImageCaption: post.secondaryImageCaption ? optSplit[0] || post.secondaryImageCaption : undefined,
-    calloutTitle: post.calloutTitle ? optSplit[1] || post.calloutTitle : undefined,
-    calloutBody: post.calloutBody ? optSplit[2] || post.calloutBody : undefined,
+    ...(post.secondaryImageCaption
+      ? { secondaryImageCaption: optSplit[0] || post.secondaryImageCaption }
+      : {}),
+    ...(post.calloutTitle ? { calloutTitle: optSplit[1] || post.calloutTitle } : {}),
+    ...(post.calloutBody ? { calloutBody: optSplit[2] || post.calloutBody } : {}),
   };
 }
 
@@ -272,9 +274,9 @@ export async function translatePostToAllLocales(
       category: post.category,
       tags: post.tags || [],
       readTime: post.readTime || '5 dəqiqə',
-      secondaryImageCaption: post.secondaryImageCaption || undefined,
-      calloutTitle: post.calloutTitle || undefined,
-      calloutBody: post.calloutBody || undefined,
+      ...(post.secondaryImageCaption ? { secondaryImageCaption: post.secondaryImageCaption } : {}),
+      ...(post.calloutTitle ? { calloutTitle: post.calloutTitle } : {}),
+      ...(post.calloutBody ? { calloutBody: post.calloutBody } : {}),
     },
   };
 

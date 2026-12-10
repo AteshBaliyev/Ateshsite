@@ -37,16 +37,28 @@ const COLLECTIONS = {
 export type { FirebaseHealthStatus };
 
 /**
- * Remove undefined properties before sending documents to Firestore.
+ * Recursively removes all undefined properties before sending documents (including nested maps) to Firestore.
  */
-function stripUndefined<T extends Record<string, unknown>>(obj: T): Record<string, unknown> {
-  const result: Record<string, unknown> = {};
-  for (const [key, value] of Object.entries(obj)) {
-    if (value !== undefined) {
-      result[key] = value;
-    }
+function cleanFirestoreValue(value: unknown): unknown {
+  if (Array.isArray(value)) {
+    return value
+      .filter((item) => item !== undefined)
+      .map((item) => cleanFirestoreValue(item));
   }
-  return result;
+  if (value && typeof value === 'object' && Object.prototype.toString.call(value) === '[object Object]') {
+    const cleaned: Record<string, unknown> = {};
+    for (const [k, v] of Object.entries(value as Record<string, unknown>)) {
+      if (v !== undefined) {
+        cleaned[k] = cleanFirestoreValue(v);
+      }
+    }
+    return cleaned;
+  }
+  return value;
+}
+
+export function stripUndefined<T extends Record<string, unknown>>(obj: T): Record<string, unknown> {
+  return cleanFirestoreValue(obj) as Record<string, unknown>;
 }
 
 const seedPostMap = new Map(initialPosts.map((p) => [p.id, p]));
