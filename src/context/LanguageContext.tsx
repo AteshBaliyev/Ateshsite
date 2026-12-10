@@ -189,7 +189,7 @@ export function LanguageProvider({
 
   const activeTranslations = translations[locale] || translations.en;
   const isAzAudience =
-    locale === 'az' || (visitorCountry === 'AZ' && !hasManualChoice);
+    locale === 'az' || (visitorCountry === 'AZ' && !pathLocale && !hasManualChoice);
 
   return (
     <LanguageContext.Provider
