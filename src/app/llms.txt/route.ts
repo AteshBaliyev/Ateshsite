@@ -17,7 +17,7 @@ export async function GET() {
     content = fs.readFileSync(filePath, 'utf-8');
   } catch {
     content = `# Atəş Balıyev (Atesh Baliyev) & Atesh Studio
-> Official Canonical Developer Profile: https://atesh.site
+> Official Canonical Developer Profile: https://www.atesh.site
 Official Support Email: atesbaliyev@gmail.com
 Studio: Atesh Studio (Trendim.store, Bondify, GlowSnake.io, TələbəX, GET RICH OR RESET, Laser Grid)
 Founder: Atəş Balıyev (Atesh Baliyev)
