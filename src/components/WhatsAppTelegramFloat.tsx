@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect, useRef } from 'react';
+import { usePathname } from 'next/navigation';
 import { MessageSquare, Send, X, MessageCircle } from 'lucide-react';
 import { InstagramIcon } from '@/components/Icons';
 import { useLanguage } from '@/context/LanguageContext';
@@ -9,6 +10,8 @@ export default function WhatsAppTelegramFloat() {
   const [isOpen, setIsOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
   const { t } = useLanguage();
+  const pathname = usePathname();
+  const isCourseDetailPage = /^\/kurslar\/[^/]+/.test(pathname || '');
 
   // Close when clicked outside
   useEffect(() => {
@@ -20,6 +23,10 @@ export default function WhatsAppTelegramFloat() {
     document.addEventListener('mousedown', handleClickOutside);
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
+
+  if (isCourseDetailPage) {
+    return null;
+  }
 
   return (
     <aside

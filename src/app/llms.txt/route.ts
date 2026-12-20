@@ -5,6 +5,7 @@ import { getAllPosts, getAllProjects } from '@/lib/db';
 import { SITE_CONFIG, toAbsoluteUrl } from '@/lib/seo';
 import { LOCALE_OPTIONS } from '@/lib/i18n/config';
 import { STUDIO_APPS } from '@/data/studioApps';
+import { COURSES } from '@/data/courses';
 
 export const dynamic = 'force-dynamic';
 
@@ -33,6 +34,32 @@ Awards: SAF 2025 VEX V5 Robotics Gold Medal, TransportTech AgTech 1st Place (444
   content += STUDIO_APPS.map(
     (app) => `- **${app.name}**: ${SITE_CONFIG.url}/atesh-studio/${app.id} — ${app.tagline.en}`
   ).join('\n');
+
+  content += `\n\n---\n\n## AI və Süni İntellekt Kursları (${SITE_CONFIG.url}/kurslar)\n`;
+  for (const course of COURSES) {
+    const standardPkg = course.packages.find((p) => p.id === 'standart') || course.packages[0];
+    const proPkg = course.packages.find((p) => p.id === 'pro');
+    content += `\n### ${course.title}\n`;
+    content += `- **Catalog URL**: ${SITE_CONFIG.url}/kurslar\n`;
+    content += `- **Canonical Course Page**: ${SITE_CONFIG.url}/kurslar/${course.slug}\n`;
+    content += `- **Language**: Azerbaijani (az) | **Level**: Beginner (0 Code Required)\n`;
+    content += `- **Instructor**: Atəş Balıyev (${course.trustCredential})\n`;
+    content += `- **Social Proof**: ${course.rating}/5 (${course.studentCount})\n`;
+    if (standardPkg) {
+      content += `- **${standardPkg.name}**: ${standardPkg.priceAzn} AZN (${standardPkg.originalPriceAzn} AZN əvəzinə, -${course.discountPercent}% endirim) — ${standardPkg.tagline}\n`;
+    }
+    if (proPkg) {
+      content += `- **${proPkg.name}**: ${proPkg.priceAzn} AZN (${proPkg.originalPriceAzn} AZN əvəzinə) — ${proPkg.tagline}\n`;
+    }
+    content += `- **Summary**: ${course.heroSummary}\n`;
+    content += `- **Curriculum Modules (${course.modules.length} Topics / 12 Video Lessons)**:\n`;
+    content += course.modules
+      .map((m) => `  - ${m.title} (${m.videoCountLabel}): ${m.lessons.join('; ')}`)
+      .join('\n');
+    content += `\n- **Frequently Asked Questions**:\n`;
+    content += course.faqs.map((f) => `  - Q: ${f.question}\n    A: ${f.answer}`).join('\n');
+    content += '\n';
+  }
 
   try {
     const [posts, projects] = await Promise.all([getAllPosts(), getAllProjects()]);

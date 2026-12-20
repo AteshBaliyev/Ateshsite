@@ -14,6 +14,7 @@ import PostViewTracker from '@/components/PostViewTracker';
 import RichContent from '@/components/RichContent';
 import BlogYouTubeCard from '@/components/BlogYouTubeCard';
 import BlogLocaleSync from '@/components/BlogLocaleSync';
+import CoursePromoBanner from '@/components/CoursePromoBanner';
 import { PAGE_DETAIL_LABELS } from '@/lib/i18n/page-labels';
 import {
   ArrowLeft,
@@ -303,6 +304,8 @@ export default function BlogPostArticleView({
               </a>
             </div>
           )}
+
+          <CoursePromoBanner />
 
           {/* Clickable SEO Tags */}
           <div className="mt-12 pt-6 border-t border-slate-800 flex flex-wrap items-center gap-2">

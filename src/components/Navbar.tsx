@@ -4,7 +4,7 @@ import { useState } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import { usePathname } from 'next/navigation';
-import { Menu, X, MessageSquare, Send, Newspaper } from 'lucide-react';
+import { Menu, X, MessageSquare, Send, Newspaper, GraduationCap } from 'lucide-react';
 import { InstagramIcon } from '@/components/Icons';
 import { useLanguage } from '@/context/LanguageContext';
 import { localizeRoute } from '@/lib/i18n/page-labels';
@@ -16,6 +16,7 @@ export default function Navbar() {
   const pathname = usePathname();
   const cleanPath = (pathname || '/').replace(/^\/(?:en|az|zh|ru|tr|es|hi|ar|fr|de)(?=\/|$)/, '') || '/';
   const isBlogActive = cleanPath === '/bloq' || cleanPath.startsWith('/bloq/');
+  const isCoursesActive = cleanPath === '/kurslar' || cleanPath.startsWith('/kurslar/');
   const isStudioActive = cleanPath === '/atesh-studio' || cleanPath.startsWith('/atesh-studio/');
   const isAboutActive = cleanPath === '/haqqimda';
   const isProjectsActive = cleanPath === '/layiheler' || cleanPath.startsWith('/layiheler/') || cleanPath.startsWith('/projects/');
@@ -126,6 +127,21 @@ export default function Navbar() {
               <span>{t.nav.blog}</span>
             </Link>
             <Link
+              href="/kurslar"
+              prefetch={true}
+              className={`px-3 py-2 rounded-lg transition font-semibold flex items-center gap-1.5 ${
+                isCoursesActive
+                  ? 'bg-amber-500/20 text-amber-300 border border-amber-500/40 shadow-[0_0_12px_rgba(255,184,0,0.2)]'
+                  : 'text-amber-300 hover:text-amber-200 hover:bg-amber-500/10 border border-amber-500/25'
+              }`}
+            >
+              <GraduationCap className="w-3.5 h-3.5 text-[#FFB800] shrink-0" />
+              <span>Kurslar</span>
+              <span className="px-1.5 py-0.5 text-[10px] font-extrabold leading-none rounded bg-gradient-to-r from-[#FFB800] to-yellow-400 text-black">
+                -56%
+              </span>
+            </Link>
+            <Link
               href={contactHref}
               prefetch={true}
               className={`px-3 py-2 rounded-lg transition ${
@@ -154,13 +170,13 @@ export default function Navbar() {
             </a>
           </div>
 
-          {/* Mobile Right: Direct Visible Blog Button + Language Switcher + Hamburger */}
-          <div className="flex md:hidden items-center gap-1.5 shrink-0">
+          {/* Mobile Right: Direct Visible Blog & Courses Buttons + Language Switcher + Hamburger */}
+          <div className="flex md:hidden items-center gap-1 shrink-0">
             <Link
               href={blogHref}
               prefetch={true}
               onClick={() => setMobileMenuOpen(false)}
-              className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-[11px] font-bold border transition ${
+              className={`inline-flex items-center gap-1 px-2 py-1.5 rounded-xl text-[11px] font-bold border transition whitespace-nowrap ${
                 isBlogActive
                   ? 'bg-amber-500 text-black border-amber-400 shadow-[0_0_12px_rgba(245,158,11,0.45)]'
                   : 'bg-amber-500/15 text-amber-300 border-amber-500/35 hover:bg-amber-500/25'
@@ -168,6 +184,20 @@ export default function Navbar() {
             >
               <Newspaper className="w-3.5 h-3.5 shrink-0" />
               <span>{t.nav.blog}</span>
+            </Link>
+
+            <Link
+              href="/kurslar"
+              prefetch={true}
+              onClick={() => setMobileMenuOpen(false)}
+              className={`inline-flex items-center gap-1 px-2 py-1.5 rounded-xl text-[11px] font-bold border transition whitespace-nowrap ${
+                isCoursesActive
+                  ? 'bg-[#FFB800] text-black border-amber-300 shadow-[0_0_12px_rgba(255,184,0,0.5)]'
+                  : 'bg-[#FFB800]/15 text-[#FFB800] border-[#FFB800]/45 hover:bg-[#FFB800]/25'
+              }`}
+            >
+              <GraduationCap className="w-3.5 h-3.5 shrink-0" />
+              <span>Kurslar</span>
             </Link>
 
             <LanguageSwitcher size="sm" />
@@ -188,6 +218,24 @@ export default function Navbar() {
       {mobileMenuOpen && (
         <div className="md:hidden border-b border-amber-500/20 bg-[#0c0e18]/95 px-4 pt-3 pb-6 space-y-3">
           <nav className="flex flex-col space-y-1 text-base font-medium">
+            <Link
+              href="/kurslar"
+              prefetch={true}
+              onClick={() => setMobileMenuOpen(false)}
+              className={`px-3 py-2.5 rounded-xl border font-bold transition flex items-center justify-between mb-1.5 ${
+                isCoursesActive
+                  ? 'bg-amber-500/25 border-[#FFB800]/60 text-amber-200'
+                  : 'bg-gradient-to-r from-[#FFB800]/15 to-amber-500/5 border-[#FFB800]/40 text-[#FFB800] hover:bg-[#FFB800]/20'
+              }`}
+            >
+              <span className="flex items-center gap-2">
+                <GraduationCap className="w-4 h-4 text-[#FFB800] shrink-0" />
+                <span>Kurslar</span>
+              </span>
+              <span className="px-2 py-0.5 rounded-md bg-gradient-to-r from-[#FFB800] to-yellow-400 text-black text-[10px] font-black tracking-wide">
+                -56% ENDİRİM
+              </span>
+            </Link>
             <Link
               href={homeHref}
               onClick={() => setMobileMenuOpen(false)}

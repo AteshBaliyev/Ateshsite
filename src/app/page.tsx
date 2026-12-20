@@ -3,6 +3,7 @@ import { getAllPosts, getAllProjects, getAllVideos } from '@/lib/db';
 import { buildHreflangMap } from '@/lib/i18n/config';
 import { SITE_CONFIG } from '@/lib/seo';
 import Hero from '@/components/Hero';
+import CoursesHomeSection from '@/components/CoursesHomeSection';
 import AteshStudioSection from '@/components/AteshStudioSection';
 import AboutSection from '@/components/AboutSection';
 import ProjectsSection from '@/components/ProjectsSection';
@@ -109,6 +110,13 @@ export default async function HomePage() {
             </p>
           </div>
 
+          <h3>AI & No-Code Web Development Course (Kurslar)</h3>
+          <p>
+            Atəş Balıyev tərəfindən yaradılan Süni İntellekt (AI) Kursu — 0 kod biliyi ilə 1 saata peşəkar biznes saytı
+            yaratmaq, pulsuz yayımlamaq və 250–400 AZN-ə satışa çıxarmaq üçün 12 video dərs və hazır prompt bankı
+            (/kurslar/ai-oyrenmek-suni-intellekt-sayt-kursu, start qiyməti 39 AZN).
+          </p>
+
           <h3>Latest Published Blog Articles (Atəş Bloq)</h3>
           <ul>
             {posts
@@ -124,6 +132,7 @@ export default async function HomePage() {
       </section>
 
       <Hero />
+      <CoursesHomeSection />
       <AteshStudioSection />
       <AboutSection />
       <ProjectsSection projects={projects} />

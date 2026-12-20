@@ -4,6 +4,7 @@ import { SITE_CONFIG, slugifyTag } from '@/lib/seo';
 import { buildHreflangMap, SUPPORTED_LOCALES } from '@/lib/i18n/config';
 import { getAllPostSlugsMap } from '@/lib/blog-translator';
 import { STUDIO_APPS } from '@/data/studioApps';
+import { COURSES } from '@/data/courses';
 
 export const dynamic = 'force-dynamic';
 
@@ -278,8 +279,25 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     ];
   });
 
+  const courseRoutes: MetadataRoute.Sitemap = [
+    {
+      url: `${baseUrl}/kurslar`,
+      lastModified: new Date(),
+      changeFrequency: 'weekly',
+      priority: 0.95,
+    },
+    ...COURSES.map((course) => ({
+      url: `${baseUrl}/kurslar/${course.slug}`,
+      lastModified: new Date(),
+      changeFrequency: 'weekly' as const,
+      priority: 1.0,
+      images: course.images.map((img) => escapeXmlUrl(`${baseUrl}${img.src}`)),
+    })),
+  ];
+
   return [
     ...staticRoutes,
+    ...courseRoutes,
     ...localeHomeRoutes,
     ...localeBlogRoutes,
     ...localeSectionRoutes,

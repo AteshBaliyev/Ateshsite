@@ -130,6 +130,11 @@ export default function Footer() {
                 </Link>
               </li>
               <li>
+                <Link href="/kurslar" className="text-[#FFB800] hover:text-amber-300 font-semibold transition">
+                  Kurslar (-56%)
+                </Link>
+              </li>
+              <li>
                 <Link href={contactHref} className="hover:text-amber-400 transition">
                   {t.nav.contact}
                 </Link>

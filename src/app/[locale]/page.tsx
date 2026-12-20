@@ -10,6 +10,7 @@ import {
 import { translations } from '@/lib/translations';
 import { SITE_CONFIG } from '@/lib/seo';
 import Hero from '@/components/Hero';
+import CoursesHomeSection from '@/components/CoursesHomeSection';
 import AteshStudioSection from '@/components/AteshStudioSection';
 import AboutSection from '@/components/AboutSection';
 import ProjectsSection from '@/components/ProjectsSection';
@@ -69,6 +70,7 @@ export default async function LocaleHomePage({ params }: LocaleHomeProps) {
   return (
     <>
       <Hero />
+      <CoursesHomeSection />
       <AteshStudioSection />
       <AboutSection />
       <ProjectsSection projects={projects} />

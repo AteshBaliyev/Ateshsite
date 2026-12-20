@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { Trophy, Award, MessageSquare, Send, ArrowRight, Bot, Cpu, Layers, Newspaper } from 'lucide-react';
+import { Trophy, Award, MessageSquare, Send, ArrowRight, Bot, Cpu, Layers, Newspaper, GraduationCap } from 'lucide-react';
 import { InstagramIcon } from '@/components/Icons';
 import TypewriterHeadline from '@/components/TypewriterHeadline';
 import { useLanguage } from '@/context/LanguageContext';
@@ -114,6 +114,19 @@ export default function Hero() {
               >
                 <Newspaper className="w-3.5 h-3.5 text-amber-400" />
                 <span>{t.nav.blog}</span>
+              </Link>
+
+              {/* Featured Courses Pill */}
+              <Link
+                href="/kurslar"
+                prefetch={true}
+                className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#FFB800]/15 border border-[#FFB800]/60 hover:border-[#FFB800] hover:bg-[#FFB800]/25 text-[#FFB800] hover:text-amber-200 text-xs font-bold transition shadow-[0_0_16px_rgba(255,184,0,0.18)]"
+              >
+                <GraduationCap className="w-3.5 h-3.5 text-[#FFB800]" />
+                <span>Kurslar</span>
+                <span className="px-1.5 py-0.5 rounded bg-[#FFB800] text-black text-[9px] font-black leading-none">
+                  -56%
+                </span>
               </Link>
             </div>
           </div>
