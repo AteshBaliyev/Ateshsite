@@ -25,7 +25,7 @@ export default function robots(): MetadataRoute.Robots {
           '/glowsnake-io/privacy-policy.html',
           '/memecraft/privacy-policy.html',
         ],
-        disallow: ['/admin', '/api/admin', '/api/webhook'],
+        disallow: ['/admin', '/api/admin', '/api/webhook', '/0112'],
       },
       {
         userAgent: [
@@ -66,7 +66,7 @@ export default function robots(): MetadataRoute.Robots {
           '/glowsnake-io/privacy-policy.html',
           '/memecraft/privacy-policy.html',
         ],
-        disallow: ['/admin', '/api/admin'],
+        disallow: ['/admin', '/api/admin', '/0112'],
       },
     ],
     sitemap: `${baseUrl}/sitemap.xml`,

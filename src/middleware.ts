@@ -38,13 +38,25 @@ export function middleware(request: NextRequest) {
     Boolean(primaryAcceptTag) && primaryAcceptTag !== '*' && primarySupportedLocale === null;
 
   const requestHeaders = new Headers(request.headers);
+  const isPrivateRoute = pathname === '/0112' || pathname.startsWith('/0112/');
   requestHeaders.set('x-atesh-locale', resolvedLocale);
   requestHeaders.set('x-visitor-country', visitorCountry);
   requestHeaders.set('x-browser-supported', hasExplicitUnsupportedPrimary ? '0' : '1');
+  if (isPrivateRoute) {
+    requestHeaders.set('x-atesh-private', '1');
+  }
 
   const response = NextResponse.next({
     request: { headers: requestHeaders },
   });
+
+  if (isPrivateRoute) {
+    response.headers.set(
+      'X-Robots-Tag',
+      'noindex, nofollow, noarchive, nosnippet, noimageindex'
+    );
+    return response;
+  }
 
   if (visitorCountry && request.cookies.get('atesh_country')?.value !== visitorCountry) {
     response.cookies.set('atesh_country', visitorCountry, {

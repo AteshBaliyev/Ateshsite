@@ -90,8 +90,28 @@ export default async function RootLayout({
 }: Readonly<{
   children: React.ReactNode;
 }>) {
-  const jsonLd = generateCompositeJsonLd();
   const reqHeaders = await headers();
+  const isPrivateRoute = reqHeaders.get('x-atesh-private') === '1';
+
+  if (isPrivateRoute) {
+    return (
+      <html lang="az" className="dark">
+        <head>
+          <meta
+            name="robots"
+            content="noindex, nofollow, noarchive, nosnippet, noimageindex"
+          />
+          <meta name="googlebot" content="noindex, nofollow" />
+          <meta name="bingbot" content="noindex, nofollow" />
+        </head>
+        <body className="min-h-[100dvh] bg-[#0D0507] text-[#FFF5F5] antialiased overflow-x-hidden">
+          {children}
+        </body>
+      </html>
+    );
+  }
+
+  const jsonLd = generateCompositeJsonLd();
   const rawLocale = reqHeaders.get('x-atesh-locale');
   const ssrLocale: Locale = isSupportedLocale(rawLocale) ? rawLocale : 'en';
   const visitorCountry = (reqHeaders.get('x-visitor-country') || '').trim().toUpperCase();
