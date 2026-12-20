@@ -51,7 +51,7 @@ export default function LanguageSwitcher({
         aria-label={`Dil: ${active.nativeName}`}
         className={`inline-flex items-center gap-1.5 rounded-xl bg-[#0b0d18] border border-amber-500/30 hover:border-amber-400 text-slate-100 font-bold shadow-inner transition ${pad}`}
       >
-        <Globe className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+        <Globe className="hidden md:block w-3.5 h-3.5 text-amber-400 shrink-0" />
         <span aria-hidden="true" className="text-xs leading-none">
           {active.flag}
         </span>

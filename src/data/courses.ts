@@ -75,18 +75,24 @@ export const COURSES: Course[] = [
     slug: 'ai-oyrenmek-suni-intellekt-sayt-kursu',
     title: 'Süni İntellekt (AI) Kursu: 0 Kodla Peşəkar Sayt Yarat',
     shortTitle: 'AI Kursu: 0 Kodla Sayt Yarat',
-    seoTitle: 'AI Öyrənmək Kursu: Süni İntellektlə Sayt Yarat | Atəş Balıyev',
+    seoTitle: 'Süni İntellekt (AI) və Vibe Coding Kursu — Kodsuz Sayt Yarat | Atəş Balıyev',
     seoDescription:
-      'Azərbaycan dilində praktiki AI öyrənmək və süni intellekt kursu. 0 kod biliyi ilə 1 saata biznes saytı yaratmağı öyrən. 12 video dərs, qapalı Telegram qrupu və hazır promptlar.',
+      'Azərbaycanda ilk praktiki Vibe Coding, AI proqramlaşdırma və süni intellekt öyrənmək kursu. Kod yazmadan 1 saata biznes saytı yarat, pulsuz yayımla. 12 video dərs + hazır prompt bankı.',
     seoKeywords: [
-      'AI öyrənmək kursu',
-      'süni intellekt kursu Azərbaycan',
-      'AI ilə sayt yaratmaq kursu',
-      'kodsuz sayt yaratmaq',
+      'vibe coding',
       'vibe coding kursu',
+      'vibe proqramlaşdırma',
+      'süni intellekt kursu',
+      'süni intellekt proqramlaşdırma',
+      'AI öyrənmək kursu',
+      'AI ilə sayt yaratmaq',
+      'kodsuz sayt yaratmaq',
+      'no-code Azərbaycan',
+      'prompt mühəndisliyi',
+      'yapay zəka kursu',
+      'süni intellekt kursu Azərbaycan',
       'Atəş Balıyev kurslar',
       'Atesh Studio',
-      'prompt mühəndisliyi kursu',
     ],
     badge: '🔥 ORİJİNAL PRAKTİKİ KURS • 0 KOD',
     discountPercent: 56,
@@ -271,6 +277,16 @@ export const COURSES: Course[] = [
         question: 'Ödəniş necə edilir və qapalı qrupa nə vaxt giriş verilir?',
         answer:
           'Sifariş düyməsinə klikləyərək birbaşa WhatsApp-a yazırsınız. M10 və ya kartdan-karta ödənişdən dərhal sonra ani olaraq qapalı Telegram qrupuna və prompt bankına ömürlük giriş linki göndərilir.',
+      },
+      {
+        question: 'Vibe Coding (vibe proqramlaşdırma) nədir və bu kursda öyrədilirmi?',
+        answer:
+          'Bəli. Vibe Coding (vibe proqramlaşdırma) ənənəvi kod əzbərləmədən süni intellekt alətlərinə düzgün promptlar verərək real veb-saytlar, mağazalar və portfolio layihələri qurmaq metodudur. Kursun bütün 12 video dərsi və hazır prompt bankı məhz praktikada Vibe Coding üzərində qurulub.',
+      },
+      {
+        question: 'Süni intellekt proqramlaşdırma kursu kimlər üçün uyğundur?',
+        answer:
+          'Heç bir proqramlaşdırma biliyi olmayan yeni başlayanlar, tələbələr, frilanserlər, rəqəmsal marketoloqlar və öz biznesinə sürətli sayt qurmaq istəyən sahibkarlar üçün tam uyğundur. Sıfırdan başlayıb real nəticə və müştəri satışı mərhələsinə qədər addım-addım öyrədilir.',
       },
     ],
   },

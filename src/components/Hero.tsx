@@ -46,23 +46,34 @@ export default function Hero() {
 
           {/* Primary Action Buttons & Direct Channels */}
           <div className="mt-8 sm:mt-10 flex flex-col items-center gap-4 w-full">
-            {/* Main Action Pair */}
-            <div className="flex flex-col sm:flex-row items-center justify-center gap-3 w-full sm:w-auto">
-              {/* Atesh Studio CTA */}
+            {/* Stacked Main Action Hierarchy */}
+            <div className="flex flex-col items-center justify-center gap-3 w-full max-w-md mx-auto">
+              {/* Primary Yellow Full-Width Course CTA */}
+              <Link
+                href="/kurslar/ai-oyrenmek-suni-intellekt-sayt-kursu"
+                prefetch={true}
+                className="w-full flex items-center justify-center gap-2.5 px-6 py-4 rounded-xl font-black text-sm sm:text-base text-black bg-[#FFB800] hover:bg-amber-400 shadow-[0_6px_28px_rgba(255,184,0,0.45)] hover:shadow-[0_8px_36px_rgba(255,184,0,0.62)] hover:-translate-y-0.5 active:scale-[0.99] transition-all text-center"
+              >
+                <GraduationCap className="w-5 h-5 text-black shrink-0" />
+                <span>AI &amp; Vibe Coding Kursu (-56% Endirim)</span>
+                <ArrowRight className="w-4 h-4 text-black shrink-0" />
+              </Link>
+
+              {/* Secondary Dark-Glass Gold-Bordered Atesh Studio CTA */}
               <Link
                 href={localizeRoute(locale, '/atesh-studio')}
                 prefetch={true}
-                className="w-full sm:w-auto flex items-center justify-center gap-2 px-6 py-3.5 rounded-xl font-bold text-sm text-black bg-gradient-to-r from-amber-400 via-yellow-400 to-amber-500 shadow-[0_4px_22px_rgba(212,175,55,0.4)] hover:shadow-[0_6px_30px_rgba(212,175,55,0.6)] hover:-translate-y-0.5 active:scale-95 transition-all"
+                className="w-full flex items-center justify-center gap-2 px-6 py-3.5 rounded-xl font-bold text-sm text-amber-200 bg-[#0e111d]/90 border border-[#FFB800]/45 hover:border-[#FFB800] hover:bg-[#FFB800]/10 hover:text-white hover:-translate-y-0.5 active:scale-[0.99] transition-all backdrop-blur-md shadow-sm"
               >
                 <span>{t.hero.ctaStudio}</span>
-                <ArrowRight className="w-4 h-4 text-black" />
+                <ArrowRight className="w-4 h-4 text-[#FFB800]" />
               </Link>
 
-              {/* View Projects CTA */}
+              {/* Tertiary View Projects CTA */}
               <Link
                 href={localizeRoute(locale, '/layiheler')}
                 prefetch={true}
-                className="w-full sm:w-auto flex items-center justify-center gap-2 px-6 py-3.5 rounded-xl font-semibold text-sm text-slate-200 bg-[#0e111d] border border-slate-700/80 hover:border-amber-400/50 hover:text-white hover:-translate-y-0.5 active:scale-95 transition-all shadow-sm"
+                className="w-full flex items-center justify-center gap-2 px-6 py-3 rounded-xl font-semibold text-sm text-slate-200 bg-[#0b0e18]/80 border border-slate-700/80 hover:border-amber-400/50 hover:text-white hover:-translate-y-0.5 active:scale-[0.99] transition-all shadow-sm"
               >
                 <span>{t.hero.ctaProjects}</span>
               </Link>
@@ -114,19 +125,6 @@ export default function Hero() {
               >
                 <Newspaper className="w-3.5 h-3.5 text-amber-400" />
                 <span>{t.nav.blog}</span>
-              </Link>
-
-              {/* Featured Courses Pill */}
-              <Link
-                href="/kurslar"
-                prefetch={true}
-                className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#FFB800]/15 border border-[#FFB800]/60 hover:border-[#FFB800] hover:bg-[#FFB800]/25 text-[#FFB800] hover:text-amber-200 text-xs font-bold transition shadow-[0_0_16px_rgba(255,184,0,0.18)]"
-              >
-                <GraduationCap className="w-3.5 h-3.5 text-[#FFB800]" />
-                <span>Kurslar</span>
-                <span className="px-1.5 py-0.5 rounded bg-[#FFB800] text-black text-[9px] font-black leading-none">
-                  -56%
-                </span>
               </Link>
             </div>
           </div>

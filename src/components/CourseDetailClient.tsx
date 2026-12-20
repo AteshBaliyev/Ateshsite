@@ -574,7 +574,34 @@ export default function CourseDetailClient({ course }: CourseDetailClientProps) 
           </div>
         </section>
 
-        {/* SECTION F: 6-QUESTION SEO & AI SEARCH FAQ ACCORDION */}
+        {/* SECTION E2: VIBE CODING & AI PROGRAMMING EXPLAINER (SEO + GEO) */}
+        <section
+          aria-label="Vibe Coding və Süni İntellekt Proqramlaşdırma Nədir?"
+          className="max-w-5xl mx-auto"
+        >
+          <div className="rounded-2xl bg-gradient-to-br from-[#12100a] via-[#0e1018] to-[#0B0B0E] border border-[#FFB800]/30 p-6 sm:p-8 space-y-4 shadow-xl">
+            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#FFB800]/10 border border-[#FFB800]/35 text-[#FFB800] text-[11px] font-bold uppercase tracking-wider">
+              <span>Vibe Coding • No-Code • Prompt Mühəndisliyi</span>
+            </div>
+            <h2 className="text-xl sm:text-3xl font-black text-white leading-tight">
+              Vibe Coding və Süni İntellekt Proqramlaşdırma Nədir?
+            </h2>
+            <p className="text-sm sm:text-base text-slate-300 leading-relaxed">
+              <strong className="text-amber-300">Vibe Coding</strong> (vibe proqramlaşdırma) ənənəvi kod əzbərləmədən,
+              süni intellekt alətlərinə düzgün və strukturlaşdırılmış promptlar verərək real veb-saytlar, onlayn mağazalar
+              və tətbiqlər yaratmaq metodudur. Saatlarla sintaksis xətası axtarmaq əvəzinə, ideyanı düzgün dizayn və
+              funksionallıq tapşırıqları ilə dəqiqələr içində işlək məhsula çevirməyə imkan verir.
+            </p>
+            <p className="text-sm sm:text-base text-slate-300 leading-relaxed">
+              Bu <strong className="text-white">süni intellekt proqramlaşdırma</strong> və{' '}
+              <strong className="text-white">AI öyrənmək kursu</strong> məhz Azərbaycan dilində sıfırdan no-code/AI
+              proqramlaşdırma, prompt mühəndisliyi və müasir biznes saytlarının pulsuz yayımlanmasını praktikada öyrədir.
+              12 addım-addım video dərs və hazır prompt bankı ilə kod yazmadan peşəkar nəticə əldə etmək mümkündür.
+            </p>
+          </div>
+        </section>
+
+        {/* SECTION F: SEO & AI SEARCH FAQ ACCORDION */}
         <section aria-label="Tez-tez Verilən Suallar" className="max-w-5xl mx-auto space-y-6">
           <div className="text-center max-w-2xl mx-auto space-y-2">
             <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#FFB800]/10 border border-[#FFB800]/30 text-[#FFB800] text-xs font-bold uppercase tracking-wider">

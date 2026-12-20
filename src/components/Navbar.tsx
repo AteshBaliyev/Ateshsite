@@ -49,11 +49,11 @@ export default function Navbar() {
                 />
               </div>
             </div>
-            <div className="min-w-0 notranslate" translate="no">
-              <div className="font-bold text-sm sm:text-lg text-slate-100 tracking-wide truncate">
+            <div className="shrink-0 notranslate" translate="no">
+              <div className="font-bold text-base sm:text-lg text-slate-100 tracking-wide whitespace-nowrap">
                 Atəş Balıyev
               </div>
-              <p className="hidden sm:block text-[11px] sm:text-xs text-amber-400/90 font-medium truncate">
+              <p className="hidden sm:block text-[11px] sm:text-xs text-amber-400/90 font-medium whitespace-nowrap">
                 {t.nav.tagline}
               </p>
             </div>
@@ -170,43 +170,15 @@ export default function Navbar() {
             </a>
           </div>
 
-          {/* Mobile Right: Direct Visible Blog & Courses Buttons + Language Switcher + Hamburger */}
-          <div className="flex md:hidden items-center gap-1 shrink-0">
-            <Link
-              href={blogHref}
-              prefetch={true}
-              onClick={() => setMobileMenuOpen(false)}
-              className={`inline-flex items-center gap-1 px-2 py-1.5 rounded-xl text-[11px] font-bold border transition whitespace-nowrap ${
-                isBlogActive
-                  ? 'bg-amber-500 text-black border-amber-400 shadow-[0_0_12px_rgba(245,158,11,0.45)]'
-                  : 'bg-amber-500/15 text-amber-300 border-amber-500/35 hover:bg-amber-500/25'
-              }`}
-            >
-              <Newspaper className="w-3.5 h-3.5 shrink-0" />
-              <span>{t.nav.blog}</span>
-            </Link>
-
-            <Link
-              href="/kurslar"
-              prefetch={true}
-              onClick={() => setMobileMenuOpen(false)}
-              className={`inline-flex items-center gap-1 px-2 py-1.5 rounded-xl text-[11px] font-bold border transition whitespace-nowrap ${
-                isCoursesActive
-                  ? 'bg-[#FFB800] text-black border-amber-300 shadow-[0_0_12px_rgba(255,184,0,0.5)]'
-                  : 'bg-[#FFB800]/15 text-[#FFB800] border-[#FFB800]/45 hover:bg-[#FFB800]/25'
-              }`}
-            >
-              <GraduationCap className="w-3.5 h-3.5 shrink-0" />
-              <span>Kurslar</span>
-            </Link>
-
+          {/* Mobile Right: Compact Language Switcher + Hamburger */}
+          <div className="flex md:hidden items-center gap-1.5 shrink-0">
             <LanguageSwitcher size="sm" />
 
             <button
               onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
               aria-label={mobileMenuOpen ? 'Close Menu' : 'Open Menu'}
               aria-expanded={mobileMenuOpen}
-              className="p-1.5 rounded-lg text-slate-300 hover:text-amber-400 hover:bg-amber-500/10 transition"
+              className="p-2 rounded-lg text-slate-200 hover:text-amber-400 hover:bg-amber-500/10 transition"
             >
               {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
             </button>
@@ -222,19 +194,31 @@ export default function Navbar() {
               href="/kurslar"
               prefetch={true}
               onClick={() => setMobileMenuOpen(false)}
-              className={`px-3 py-2.5 rounded-xl border font-bold transition flex items-center justify-between mb-1.5 ${
+              className={`px-3.5 py-3 rounded-xl border font-extrabold transition flex items-center justify-between mb-1 shadow-[0_0_18px_rgba(255,184,0,0.22)] ${
                 isCoursesActive
-                  ? 'bg-amber-500/25 border-[#FFB800]/60 text-amber-200'
-                  : 'bg-gradient-to-r from-[#FFB800]/15 to-amber-500/5 border-[#FFB800]/40 text-[#FFB800] hover:bg-[#FFB800]/20'
+                  ? 'bg-[#FFB800] border-amber-300 text-black'
+                  : 'bg-gradient-to-r from-[#FFB800] via-amber-400 to-yellow-400 border-amber-300/80 text-black hover:brightness-105'
               }`}
             >
               <span className="flex items-center gap-2">
-                <GraduationCap className="w-4 h-4 text-[#FFB800] shrink-0" />
-                <span>Kurslar</span>
+                <GraduationCap className="w-4 h-4 text-black shrink-0" />
+                <span>Kurslar (-56%)</span>
               </span>
-              <span className="px-2 py-0.5 rounded-md bg-gradient-to-r from-[#FFB800] to-yellow-400 text-black text-[10px] font-black tracking-wide">
-                -56% ENDİRİM
+              <span className="px-2 py-0.5 rounded-md bg-black/15 text-black text-[10px] font-black tracking-wide">
+                ENDİRİM
               </span>
+            </Link>
+            <Link
+              href={blogHref}
+              onClick={() => setMobileMenuOpen(false)}
+              className={`px-3 py-2.5 rounded-lg flex items-center gap-2 font-bold transition ${
+                isBlogActive
+                  ? 'bg-amber-500/20 text-amber-300 border border-amber-500/30'
+                  : 'text-amber-300 hover:bg-amber-500/15 hover:text-amber-200'
+              }`}
+            >
+              <Newspaper className="w-4 h-4" />
+              <span>{t.nav.blog}</span>
             </Link>
             <Link
               href={homeHref}
@@ -242,18 +226,6 @@ export default function Navbar() {
               className="px-3 py-2.5 rounded-lg text-slate-200 hover:bg-amber-500/15 hover:text-amber-400 transition"
             >
               {t.nav.home}
-            </Link>
-            <Link
-              href={blogHref}
-              onClick={() => setMobileMenuOpen(false)}
-              className={`px-3 py-2.5 rounded-lg flex items-center gap-2 font-bold transition ${
-                isBlogActive
-                  ? 'bg-amber-500/20 text-amber-300'
-                  : 'text-amber-300 hover:bg-amber-500/15 hover:text-amber-200'
-              }`}
-            >
-              <Newspaper className="w-4 h-4" />
-              <span>{t.nav.blog}</span>
             </Link>
             <Link
               href={studioHref}

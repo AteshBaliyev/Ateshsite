@@ -27,7 +27,7 @@ export default function CoursesHomeSection() {
               <span>Atesh Studio Akademiya</span>
             </div>
             <h2 className="text-3xl sm:text-4xl font-black text-white tracking-tight">
-              Tədris və <span className="gold-gradient-text">Süni İntellekt Kursları</span>
+              Süni İntellekt və <span className="gold-gradient-text">Vibe Coding Kursu</span>
             </h2>
           </div>
 
@@ -42,7 +42,7 @@ export default function CoursesHomeSection() {
         </div>
 
         {/* Featured Course Card */}
-        <div className="card-luxury p-5 sm:p-7 lg:p-8 border-[#FFB800]/25 bg-[#0e1017]/90">
+        <div className="card-luxury p-5 sm:p-7 lg:p-8 border-2 border-[#FFB800]/55 bg-gradient-to-br from-[#131109] via-[#0e1017] to-[#0B0B0E] shadow-[0_0_45px_rgba(255,184,0,0.16)]">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-center">
             {/* Square Cover Image */}
             <Link
@@ -118,10 +118,10 @@ export default function CoursesHomeSection() {
                   <Link
                     href={detailHref}
                     prefetch={true}
-                    className="gold-button inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-xl text-sm font-extrabold w-full sm:w-auto"
+                    className="inline-flex items-center justify-center gap-2 px-7 py-4 rounded-xl bg-[#FFB800] hover:bg-amber-400 text-black text-sm sm:text-base font-black shadow-[0_6px_26px_rgba(255,184,0,0.4)] hover:-translate-y-0.5 transition-all w-full sm:w-auto"
                   >
-                    <span>Ətraflı Bax</span>
-                    <ArrowRight className="w-4 h-4" />
+                    <span>Kursa Bax</span>
+                    <ArrowRight className="w-4 h-4 text-black" />
                   </Link>
                   <Link
                     href="/kurslar"
