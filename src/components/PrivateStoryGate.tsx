@@ -105,6 +105,56 @@ async function decryptStory(passphrase: string): Promise<DecryptedStoryPayload> 
   return JSON.parse(new TextDecoder().decode(plainBuffer)) as DecryptedStoryPayload;
 }
 
+async function decryptBinaryAsset(
+  url: string,
+  passphrase: string,
+  mimeType: string
+): Promise<string> {
+  const res = await fetch(url, { cache: 'no-store', credentials: 'same-origin' });
+  if (!res.ok) {
+    throw new Error('Asset fetch failed');
+  }
+  const raw = new Uint8Array(await res.arrayBuffer());
+  if (raw.byteLength < 29) {
+    throw new Error('Invalid asset envelope');
+  }
+  // Binary layout: [16 bytes salt][12 bytes iv][ciphertext + 16-byte GCM tag]
+  const saltBytes = raw.slice(0, 16);
+  const ivBytes = raw.slice(16, 28);
+  const cipherBytes = raw.slice(28);
+
+  const enc = new TextEncoder();
+  const baseKey = await window.crypto.subtle.importKey(
+    'raw',
+    enc.encode(passphrase),
+    'PBKDF2',
+    false,
+    ['deriveKey']
+  );
+
+  const aesKey = await window.crypto.subtle.deriveKey(
+    {
+      name: 'PBKDF2',
+      salt: saltBytes.buffer as ArrayBuffer,
+      iterations: ENCRYPTED_STORY.iterations,
+      hash: 'SHA-256',
+    },
+    baseKey,
+    { name: 'AES-GCM', length: 256 },
+    false,
+    ['decrypt']
+  );
+
+  const plainBuffer = await window.crypto.subtle.decrypt(
+    { name: 'AES-GCM', iv: ivBytes.buffer as ArrayBuffer },
+    aesKey,
+    cipherBytes.buffer as ArrayBuffer
+  );
+
+  const blob = new Blob([plainBuffer], { type: mimeType });
+  return URL.createObjectURL(blob);
+}
+
 function drawHeart(
   ctx: CanvasRenderingContext2D,
   x: number,
@@ -272,6 +322,22 @@ export default function PrivateStoryGate() {
   const [toastMsg, setToastMsg] = useState<string | null>(null);
   const toastTimeoutRef = useRef<number | null>(null);
 
+  const [photoUrls, setPhotoUrls] = useState<Record<number, string>>({});
+  const [photosLoading, setPhotosLoading] = useState(false);
+  const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
+  const blobUrlsRef = useRef<string[]>([]);
+
+  const revokeAllBlobUrls = useCallback(() => {
+    for (const url of blobUrlsRef.current) {
+      try {
+        URL.revokeObjectURL(url);
+      } catch {
+        // ignore revoke errors
+      }
+    }
+    blobUrlsRef.current = [];
+  }, []);
+
   const showToast = useCallback((msg: string) => {
     setToastMsg(msg);
     if (toastTimeoutRef.current) {
@@ -283,10 +349,31 @@ export default function PrivateStoryGate() {
   }, []);
 
   useEffect(() => {
-    return () => {
-      if (toastTimeoutRef.current) window.clearTimeout(toastTimeoutRef.current);
+    const handleBeforeUnload = () => {
+      revokeAllBlobUrls();
     };
-  }, []);
+    window.addEventListener('beforeunload', handleBeforeUnload);
+    return () => {
+      window.removeEventListener('beforeunload', handleBeforeUnload);
+      if (toastTimeoutRef.current) window.clearTimeout(toastTimeoutRef.current);
+      revokeAllBlobUrls();
+    };
+  }, [revokeAllBlobUrls]);
+
+  // Close lightbox on Escape & lock background scroll while open
+  useEffect(() => {
+    if (lightboxIndex === null) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setLightboxIndex(null);
+    };
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, [lightboxIndex]);
 
   // 30-second cooldown countdown after 5 failed attempts
   useEffect(() => {
@@ -541,11 +628,38 @@ export default function PrivateStoryGate() {
     setUnlocking(true);
 
     try {
-      const passphrase = buildPassphrase(name, color, luckyNumber, zodiac);
+      let passphrase = buildPassphrase(name, color, luckyNumber, zodiac);
       const decrypted = await decryptStory(passphrase);
 
       setFailCount(0);
       setGateMelting(true);
+
+      // Decrypt encrypted memory photos strictly in browser memory after unlock
+      if (decrypted.featuredMemory?.photos?.length) {
+        const photos = decrypted.featuredMemory.photos;
+        const passForAssets = passphrase;
+        passphrase = '';
+        setPhotosLoading(true);
+        void (async () => {
+          const nextUrls: Record<number, string> = {};
+          try {
+            await Promise.all(
+              photos.map(async (photo, idx) => {
+                const objUrl = await decryptBinaryAsset(photo.url, passForAssets, photo.mimeType);
+                blobUrlsRef.current.push(objUrl);
+                nextUrls[idx] = objUrl;
+              })
+            );
+            setPhotoUrls(nextUrls);
+          } catch {
+            // Keep graceful placeholder if network fails
+          } finally {
+            setPhotosLoading(false);
+          }
+        })();
+      } else {
+        passphrase = '';
+      }
 
       // Kick off heart convergence right as gate card melts out
       window.setTimeout(() => {
@@ -615,6 +729,13 @@ export default function PrivateStoryGate() {
         }
         .animate-private-heartbeat {
           animation: private-heartbeat 2.1s ease-in-out infinite;
+        }
+        @keyframes private-sparkle {
+          0%, 100% { transform: scale(0.82) translateY(0); opacity: 0.45; }
+          50% { transform: scale(1.18) translateY(-5px); opacity: 0.95; }
+        }
+        .animate-private-sparkle {
+          animation: private-sparkle 2.8s ease-in-out infinite;
         }
       `}</style>
 
@@ -866,6 +987,120 @@ export default function PrivateStoryGate() {
               ))}
             </div>
 
+            {/* SECTION B2: FEATURED MEMORY 07 WITH ENCRYPTED POLAROID PHOTOS */}
+            {story.featuredMemory && (
+              <RevealBlock>
+                <article className="relative rounded-3xl border border-[#FF2E55]/40 bg-gradient-to-br from-[#2a0912]/80 via-[#1a070b]/75 to-[#120508]/85 backdrop-blur-2xl p-6 sm:p-9 shadow-[0_24px_70px_rgba(0,0,0,0.55),0_0_45px_rgba(225,29,72,0.16)] overflow-hidden">
+                  <div
+                    aria-hidden="true"
+                    className="pointer-events-none absolute -top-20 -right-20 w-56 h-56 rounded-full bg-[#FF2E55]/18 blur-[80px]"
+                  />
+
+                  <div className="relative z-10">
+                    <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#E11D48]/20 border border-[#FF2E55]/45 text-[10px] sm:text-[11px] font-semibold uppercase tracking-[0.2em] text-[#FDA4AF] mb-4 shadow-[0_0_18px_rgba(225,29,72,0.25)]">
+                      <HeartIcon className="w-3 h-3 text-[#FF2E55]" />
+                      <span>{story.featuredMemory.label}</span>
+                    </span>
+
+                    <h2 className="font-[family-name:var(--font-private-serif)] text-2xl sm:text-4xl font-semibold text-[#FFF5F5] leading-snug mb-4">
+                      {story.featuredMemory.title}
+                    </h2>
+
+                    <div className="space-y-4">
+                      {story.featuredMemory.paragraphs.map((p, pi) => (
+                        <p
+                          key={pi}
+                          className="text-sm sm:text-[15px] text-[#F2D5D9]/92 leading-[1.82] font-normal"
+                        >
+                          {p}
+                        </p>
+                      ))}
+                    </div>
+
+                    {/* Mini badges */}
+                    <div className="flex flex-wrap items-center gap-2 mt-5 mb-7">
+                      {story.featuredMemory.badges.map((badge) => (
+                        <span
+                          key={badge}
+                          className="inline-flex items-center px-3 py-1 rounded-full bg-[#E11D48]/14 border border-[#FF2E55]/35 text-[11px] font-medium text-[#FFE4E6] tracking-wide"
+                        >
+                          {badge}
+                        </span>
+                      ))}
+                    </div>
+
+                    {/* 2 Romantic Polaroid / Film Memory Frames */}
+                    {story.featuredMemory.photos.length > 0 && (
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-6 sm:gap-7 pt-2 sm:px-1">
+                        {story.featuredMemory.photos.map((photo, idx) => {
+                          const blobUrl = photoUrls[idx];
+                          const tiltClass =
+                            idx % 2 === 0
+                              ? 'sm:-rotate-2 sm:hover:rotate-0'
+                              : 'sm:rotate-2 sm:hover:rotate-0';
+                          return (
+                            <RevealBlock key={photo.url} delayMs={120 + idx * 140}>
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  if (!blobUrl) return;
+                                  spawnTapHearts(e.clientX, e.clientY);
+                                  setLightboxIndex(idx);
+                                }}
+                                onContextMenu={(e) => e.preventDefault()}
+                                aria-label={photo.caption}
+                                className={`group w-full text-left rounded-2xl border border-[#F2D5D9]/30 bg-gradient-to-b from-[#FFF5F5]/[0.14] via-[#F2D5D9]/[0.08] to-[#FFF5F5]/[0.13] backdrop-blur-xl p-2.5 pb-4 sm:p-3 sm:pb-5 shadow-[0_20px_50px_rgba(0,0,0,0.55),0_0_28px_rgba(225,29,72,0.18)] hover:shadow-[0_26px_60px_rgba(0,0,0,0.65),0_0_40px_rgba(255,46,85,0.32)] transition-all duration-500 ease-out sm:hover:scale-[1.03] cursor-pointer focus:outline-none focus:ring-2 focus:ring-[#FF2E55]/60 select-none ${tiltClass}`}
+                                style={{ WebkitUserSelect: 'none', userSelect: 'none', WebkitTouchCallout: 'none' }}
+                              >
+                                <div className="relative w-full aspect-[4/3] rounded-xl overflow-hidden bg-[#140609] border border-[#FFF5F5]/12">
+                                  {blobUrl ? (
+                                    <>
+                                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                                      <img
+                                        src={blobUrl}
+                                        alt=""
+                                        draggable={false}
+                                        onContextMenu={(e) => e.preventDefault()}
+                                        className="w-full h-full object-cover object-[50%_28%] transition-transform duration-700 ease-out group-hover:scale-[1.04] pointer-events-none select-none"
+                                        style={{
+                                          WebkitUserSelect: 'none',
+                                          userSelect: 'none',
+                                          WebkitTouchCallout: 'none',
+                                        }}
+                                      />
+                                      {/* Transparent shield blocks long-press save & drag */}
+                                      <span
+                                        aria-hidden="true"
+                                        className="absolute inset-0 z-10"
+                                        onContextMenu={(e) => e.preventDefault()}
+                                      />
+                                    </>
+                                  ) : (
+                                    <div className="w-full h-full flex items-center justify-center bg-gradient-to-br from-[#23090f] via-[#170609] to-[#23090f]">
+                                      <HeartIcon
+                                        className={`w-7 h-7 text-[#FF2E55]/50 ${
+                                          photosLoading ? 'animate-pulse' : ''
+                                        }`}
+                                      />
+                                    </div>
+                                  )}
+                                </div>
+
+                                <p className="mt-3 px-1 text-center font-[family-name:var(--font-private-serif)] italic text-[15px] sm:text-base text-[#FFF5F5]/95 tracking-wide">
+                                  {photo.caption}
+                                </p>
+                              </button>
+                            </RevealBlock>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
+                </article>
+              </RevealBlock>
+            )}
+
             {/* SECTION C: MEMORABLE QUOTES */}
             <RevealBlock>
               <section className="space-y-5 pt-4">
@@ -925,6 +1160,73 @@ export default function PrivateStoryGate() {
                 </div>
               </section>
             </RevealBlock>
+          </div>
+        </div>
+      )}
+
+      {/* FULLSCREEN LIGHTBOX FOR ENCRYPTED MEMORY PHOTOS */}
+      {lightboxIndex !== null && story?.featuredMemory?.photos[lightboxIndex] && photoUrls[lightboxIndex] && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label={story.featuredMemory.photos[lightboxIndex].caption}
+          onClick={(e) => {
+            e.stopPropagation();
+            setLightboxIndex(null);
+          }}
+          onContextMenu={(e) => e.preventDefault()}
+          className="fixed inset-0 z-[60] flex items-center justify-center p-4 sm:p-8 bg-[#090204]/92 backdrop-blur-2xl select-none"
+          style={{ WebkitUserSelect: 'none', userSelect: 'none', WebkitTouchCallout: 'none' }}
+        >
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              setLightboxIndex(null);
+            }}
+            aria-label="Bağla"
+            className="absolute top-4 right-4 sm:top-6 sm:right-6 z-20 w-10 h-10 rounded-full border border-[#F2D5D9]/30 bg-[#1a070b]/80 text-[#FFF5F5] hover:border-[#FF2E55] hover:text-[#FB7185] transition flex items-center justify-center text-lg cursor-pointer"
+          >
+            ✕
+          </button>
+
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="relative max-w-4xl w-full flex flex-col items-center"
+          >
+            {/* Glowing corner heart sparkles */}
+            <HeartIcon className="pointer-events-none absolute -top-5 -left-3 sm:-left-6 w-5 h-5 text-[#FF2E55] animate-private-sparkle drop-shadow-[0_0_12px_rgba(255,46,85,0.8)]" />
+            <HeartIcon
+              className="pointer-events-none absolute -top-6 right-2 sm:-right-4 w-4 h-4 text-[#FB7185] animate-private-sparkle drop-shadow-[0_0_10px_rgba(251,113,133,0.8)]"
+            />
+            <HeartIcon
+              className="pointer-events-none absolute bottom-10 -left-2 sm:-left-6 w-4 h-4 text-[#FB7185] animate-private-sparkle drop-shadow-[0_0_10px_rgba(251,113,133,0.8)]"
+            />
+            <HeartIcon
+              className="pointer-events-none absolute bottom-6 -right-2 sm:-right-6 w-5 h-5 text-[#E11D48] animate-private-sparkle drop-shadow-[0_0_12px_rgba(225,29,72,0.8)]"
+            />
+
+            <div className="relative rounded-2xl border border-[#F2D5D9]/35 bg-gradient-to-b from-[#FFF5F5]/[0.14] via-[#F2D5D9]/[0.08] to-[#FFF5F5]/[0.12] backdrop-blur-xl p-2.5 pb-4 sm:p-4 sm:pb-6 shadow-[0_30px_90px_rgba(0,0,0,0.8),0_0_60px_rgba(225,29,72,0.3)] max-w-full">
+              <div className="relative overflow-hidden rounded-xl bg-[#0D0507]">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={photoUrls[lightboxIndex]}
+                  alt=""
+                  draggable={false}
+                  onContextMenu={(e) => e.preventDefault()}
+                  className="max-h-[72dvh] w-auto max-w-full object-contain rounded-xl pointer-events-none select-none"
+                  style={{ WebkitUserSelect: 'none', userSelect: 'none', WebkitTouchCallout: 'none' }}
+                />
+                <span
+                  aria-hidden="true"
+                  className="absolute inset-0 z-10"
+                  onContextMenu={(e) => e.preventDefault()}
+                />
+              </div>
+              <p className="mt-3.5 text-center font-[family-name:var(--font-private-serif)] italic text-lg sm:text-xl text-[#FFF5F5]">
+                {story.featuredMemory.photos[lightboxIndex].caption}
+              </p>
+            </div>
           </div>
         </div>
       )}

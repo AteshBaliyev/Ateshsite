@@ -68,6 +68,19 @@ const nextConfig: NextConfig = {
         ],
       },
       {
+        source: '/assets-v/:path*',
+        headers: [
+          {
+            key: 'X-Robots-Tag',
+            value: 'noindex, nofollow, noarchive, nosnippet, noimageindex',
+          },
+          {
+            key: 'Cache-Control',
+            value: 'no-store, max-age=0',
+          },
+        ],
+      },
+      {
         source: '/(.*)',
         headers: [
           {
