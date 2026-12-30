@@ -79,6 +79,7 @@ export default function CourseMediaFrame({
     <Image
       src={src}
       alt={alt}
+      title={captionTitle || alt}
       fill
       priority={priority}
       sizes={sizes}

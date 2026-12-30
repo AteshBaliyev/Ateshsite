@@ -188,7 +188,7 @@ export default function Navbar() {
 
       {/* Mobile Menu Dropdown */}
       {mobileMenuOpen && (
-        <div className="md:hidden border-b border-amber-500/20 bg-[#0c0e18]/95 px-4 pt-3 pb-6 space-y-3">
+        <div className="md:hidden relative z-[60] border-b border-amber-500/20 bg-[#0c0e18]/98 px-4 pt-3 pb-6 space-y-3">
           <nav className="flex flex-col space-y-1 text-base font-medium">
             <Link
               href="/kurslar"

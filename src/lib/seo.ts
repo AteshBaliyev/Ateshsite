@@ -1,6 +1,7 @@
 import { Post, Project } from '@/types';
 import { getLocalizedPostFields } from '@/lib/blog-translator';
 import { LOCALE_OPTION_MAP, type Locale } from '@/lib/i18n/config';
+import { extractYouTubeVideoId } from '@/lib/youtube';
 
 function resolveCanonicalSiteUrl(): string {
   const raw = (process.env.NEXT_PUBLIC_SITE_URL || '').trim().replace(/\/+$/, '');
@@ -291,91 +292,203 @@ export function toAbsoluteUrl(url?: string | null): string {
   return trimmed.startsWith('/') ? `${base}${trimmed}` : `${base}/${trimmed}`;
 }
 
-export function generateArticleJsonLd(post: Post, locale: Locale = 'az') {
+export function stripFormattingForSeo(text: string): string {
+  return (text || '')
+    .replace(/!\[([^\]]*)\]\([^)]+\)/g, '$1')
+    .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/[#*_`~>]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+export function buildAutoMetaDescription(
+  excerpt?: string | null,
+  content?: string | null,
+  fallback = '',
+  maxLen = 158
+): string {
+  const source = stripFormattingForSeo(excerpt || '') || stripFormattingForSeo(content || '') || fallback;
+  if (!source) return '';
+  if (source.length <= maxLen) return source;
+  const sliced = source.slice(0, maxLen);
+  const lastSpace = sliced.lastIndexOf(' ');
+  const trimmed = lastSpace > maxLen * 0.65 ? sliced.slice(0, lastSpace) : sliced;
+  return `${trimmed.replace(/[.,;:!?-]+$/, '')}...`;
+}
+
+export function buildAutoPostSeo(post: Post, locale: Locale = 'az') {
   const loc = getLocalizedPostFields(post, locale);
+  const seoTitle = loc.title;
+  const seoDescription = buildAutoMetaDescription(
+    loc.excerpt,
+    loc.content,
+    `${loc.title} — ${loc.category} | Atəş Balıyev (Atesh Studio)`
+  );
+  const rawKeywords = [
+    ...(loc.tags || []),
+    ...(post.tags || []),
+    loc.category,
+    'Atəş Balıyev',
+    'Atesh Baliyev',
+    'Atəş Bloq',
+    'Atesh Studio',
+  ];
+  const seen = new Set<string>();
+  const seoKeywords = rawKeywords
+    .map((k) => String(k || '').trim())
+    .filter((k) => {
+      if (!k) return false;
+      const key = k.toLowerCase();
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    });
+
+  const coverImageUrl = toAbsoluteUrl(post.coverImage);
+  const coverImageAlt = `${loc.title} — ${loc.category} | Atəş Balıyev`;
+  const secondaryImageUrl = post.secondaryImage?.trim() ? toAbsoluteUrl(post.secondaryImage) : '';
+  const secondaryCaption = (loc.secondaryImageCaption || post.secondaryImageCaption || '').trim();
+  const secondaryImageAlt = secondaryCaption
+    ? `${secondaryCaption} — ${loc.title} | Atəş Bloq`
+    : `${loc.title} (${loc.category}) — Atəş Balıyev`;
+  const videoId = extractYouTubeVideoId(post.youtubeUrl);
+
+  return {
+    loc,
+    seoTitle,
+    seoDescription,
+    seoKeywords,
+    coverImageUrl,
+    coverImageAlt,
+    secondaryImageUrl,
+    secondaryCaption,
+    secondaryImageAlt,
+    videoId,
+  };
+}
+
+export function generateArticleJsonLd(post: Post, locale: Locale = 'az') {
+  const seo = buildAutoPostSeo(post, locale);
+  const loc = seo.loc;
   const articleUrl =
     locale === 'az'
       ? `${SITE_CONFIG.url}/bloq/${loc.slug}`
       : `${SITE_CONFIG.url}/${locale}/bloq/${loc.slug}`;
   const blogIndexUrl =
     locale === 'az' ? `${SITE_CONFIG.url}/bloq` : `${SITE_CONFIG.url}/${locale}/bloq`;
-  const absoluteCoverImage = toAbsoluteUrl(post.coverImage);
-  const wordCount = loc.content ? loc.content.trim().split(/\s+/).length : 0;
+  const wordCount = loc.content ? stripFormattingForSeo(loc.content).split(/\s+/).filter(Boolean).length : 0;
   const bcp47 = LOCALE_OPTION_MAP[locale]?.bcp47 || 'az';
+
+  const images: Record<string, unknown>[] = [];
+  if (seo.coverImageUrl) {
+    images.push({
+      '@type': 'ImageObject',
+      url: seo.coverImageUrl,
+      contentUrl: seo.coverImageUrl,
+      name: seo.seoTitle,
+      caption: seo.coverImageAlt,
+      description: seo.seoDescription,
+    });
+  }
+  if (seo.secondaryImageUrl) {
+    images.push({
+      '@type': 'ImageObject',
+      url: seo.secondaryImageUrl,
+      contentUrl: seo.secondaryImageUrl,
+      name: seo.secondaryCaption || seo.seoTitle,
+      caption: seo.secondaryImageAlt,
+      description: seo.secondaryCaption || seo.seoDescription,
+    });
+  }
+
+  const graph: Record<string, unknown>[] = [
+    {
+      '@type': 'BlogPosting',
+      '@id': `${articleUrl}#article`,
+      headline: loc.title,
+      name: loc.title,
+      description: seo.seoDescription,
+      articleBody: loc.content,
+      wordCount,
+      articleSection: loc.category,
+      inLanguage: bcp47,
+      isAccessibleForFree: true,
+      image: images.length === 1 ? images[0] : images,
+      datePublished: post.createdAt,
+      dateModified: post.updatedAt || post.createdAt,
+      author: {
+        '@type': 'Person',
+        '@id': `${SITE_CONFIG.url}/#person`,
+        name: 'Atəş Balıyev (Atesh Baliyev)',
+        url: SITE_CONFIG.url,
+      },
+      publisher: {
+        '@type': 'Organization',
+        '@id': `${SITE_CONFIG.url}/#atesh-studio`,
+        name: 'Atesh Studio',
+        logo: {
+          '@type': 'ImageObject',
+          url: `${SITE_CONFIG.url}/images/logo.png`,
+        },
+      },
+      mainEntityOfPage: {
+        '@type': 'WebPage',
+        '@id': articleUrl,
+      },
+      keywords: seo.seoKeywords.join(', '),
+      about: (loc.tags || []).map((tag) => ({
+        '@type': 'Thing',
+        name: tag,
+        url: `${SITE_CONFIG.url}/bloq/etiket/${slugifyTag(tag)}`,
+      })),
+    },
+    {
+      '@type': 'BreadcrumbList',
+      '@id': `${articleUrl}#breadcrumb`,
+      itemListElement: [
+        {
+          '@type': 'ListItem',
+          position: 1,
+          name: 'Home',
+          item: SITE_CONFIG.url,
+        },
+        {
+          '@type': 'ListItem',
+          position: 2,
+          name: 'Atesh Blog',
+          item: blogIndexUrl,
+        },
+        {
+          '@type': 'ListItem',
+          position: 3,
+          name: loc.title,
+          item: articleUrl,
+        },
+      ],
+    },
+  ];
+
+  if (seo.videoId) {
+    graph.push({
+      '@type': 'VideoObject',
+      '@id': `${articleUrl}#video`,
+      name: loc.title,
+      description: seo.seoDescription,
+      thumbnailUrl: [`https://i.ytimg.com/vi/${seo.videoId}/hqdefault.jpg`],
+      contentUrl: `https://www.youtube.com/watch?v=${seo.videoId}`,
+      embedUrl: `https://www.youtube.com/embed/${seo.videoId}`,
+      uploadDate: post.createdAt,
+      author: {
+        '@type': 'Person',
+        name: 'Atəş Balıyev',
+      },
+    });
+  }
 
   return {
     '@context': 'https://schema.org',
-    '@graph': [
-      {
-        '@type': 'BlogPosting',
-        '@id': `${articleUrl}#article`,
-        headline: loc.title,
-        name: loc.title,
-        description: loc.excerpt,
-        articleBody: loc.content,
-        wordCount,
-        articleSection: loc.category,
-        inLanguage: bcp47,
-        isAccessibleForFree: true,
-        image: {
-          '@type': 'ImageObject',
-          url: absoluteCoverImage,
-          contentUrl: absoluteCoverImage,
-          caption: `${loc.title} — Atəş Balıyev (Atesh Studio)`,
-        },
-        datePublished: post.createdAt,
-        dateModified: post.updatedAt || post.createdAt,
-        author: {
-          '@type': 'Person',
-          '@id': `${SITE_CONFIG.url}/#person`,
-          name: 'Atəş Balıyev (Atesh Baliyev)',
-          url: SITE_CONFIG.url,
-        },
-        publisher: {
-          '@type': 'Organization',
-          '@id': `${SITE_CONFIG.url}/#atesh-studio`,
-          name: 'Atesh Studio',
-          logo: {
-            '@type': 'ImageObject',
-            url: `${SITE_CONFIG.url}/images/logo.png`,
-          },
-        },
-        mainEntityOfPage: {
-          '@type': 'WebPage',
-          '@id': articleUrl,
-        },
-        keywords: loc.tags.join(', '),
-        about: loc.tags.map((tag) => ({
-          '@type': 'Thing',
-          name: tag,
-          url: `${SITE_CONFIG.url}/bloq/etiket/${slugifyTag(tag)}`,
-        })),
-      },
-      {
-        '@type': 'BreadcrumbList',
-        '@id': `${articleUrl}#breadcrumb`,
-        itemListElement: [
-          {
-            '@type': 'ListItem',
-            position: 1,
-            name: 'Home',
-            item: SITE_CONFIG.url,
-          },
-          {
-            '@type': 'ListItem',
-            position: 2,
-            name: 'Atesh Blog',
-            item: blogIndexUrl,
-          },
-          {
-            '@type': 'ListItem',
-            position: 3,
-            name: loc.title,
-            item: articleUrl,
-          },
-        ],
-      },
-    ],
+    '@graph': graph,
   };
 }
 
@@ -464,6 +577,7 @@ export function generateVideoJsonLd(video: {
     thumbnailUrl: [video.thumbnailUrl],
     contentUrl: `https://www.youtube.com/watch?v=${video.videoId}`,
     embedUrl: `https://www.youtube.com/embed/${video.videoId}`,
+    uploadDate: video.publishedDate,
     author: {
       '@type': 'Person',
       name: 'Atəş Balıyev',

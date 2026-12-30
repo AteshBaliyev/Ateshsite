@@ -1,7 +1,8 @@
 import { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { getCourseBySlug } from '@/data/courses';
-import { SITE_CONFIG, toAbsoluteUrl } from '@/lib/seo';
+import { SITE_CONFIG, generateVideoJsonLd, toAbsoluteUrl } from '@/lib/seo';
+import { extractYouTubeVideoId } from '@/lib/youtube';
 import JsonLd from '@/components/JsonLd';
 import CourseDetailClient from '@/components/CourseDetailClient';
 
@@ -83,8 +84,9 @@ export default async function CourseDetailPage({ params }: CourseDetailPageProps
 
   const canonicalUrl = `${SITE_CONFIG.url}/kurslar/${course.slug}`;
   const primaryImage = toAbsoluteUrl(course.images[0]?.src);
+  const demoVideoId = extractYouTubeVideoId(course.demoVideoUrl);
 
-  const structuredData = [
+  const structuredData: Record<string, unknown>[] = [
     {
       '@context': 'https://schema.org',
       '@type': 'Course',
@@ -215,6 +217,18 @@ export default async function CourseDetailPage({ params }: CourseDetailPageProps
       ],
     },
   ];
+
+  if (demoVideoId) {
+    structuredData.push(
+      generateVideoJsonLd({
+        videoId: demoVideoId,
+        title: `${course.title} — Demo Video`,
+        description: course.seoDescription,
+        thumbnailUrl: `https://i.ytimg.com/vi/${demoVideoId}/hqdefault.jpg`,
+        publishedDate: '2026-12-30T00:00:00+04:00',
+      })
+    );
+  }
 
   return (
     <>

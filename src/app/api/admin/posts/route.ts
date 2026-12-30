@@ -3,7 +3,7 @@ import { revalidatePath } from 'next/cache';
 import { verifyAdminSession } from '@/lib/auth';
 import { getAllPosts, savePost, deletePost } from '@/lib/db';
 import { sanitizeSafeUrl } from '@/lib/security';
-import { slugifyText } from '@/lib/seo';
+import { buildAutoMetaDescription, slugifyText } from '@/lib/seo';
 import { translatePostToAllLocales } from '@/lib/blog-translator';
 
 export const maxDuration = 60;
@@ -73,7 +73,7 @@ export async function POST(request: Request) {
             .filter(Boolean)
         : ['AI'];
     const cleanCategory = category || 'Süni İntellekt';
-    const cleanExcerpt = excerpt || '';
+    const cleanExcerpt = buildAutoMetaDescription(excerpt, content, `${title} — ${cleanCategory}`);
     const cleanReadTime = readTime || '5 dəqiqə';
     const cleanYoutubeUrl = youtubeUrl ? sanitizeSafeUrl(youtubeUrl, '') : '';
     const cleanPlacement = youtubePlacement === 'middle' ? 'middle' : 'end';
@@ -133,6 +133,10 @@ export async function POST(request: Request) {
     });
 
     revalidatePath('/', 'layout');
+    revalidatePath('/bloq');
+    revalidatePath('/sitemap.xml');
+    revalidatePath('/rss.xml');
+    revalidatePath('/llms.txt');
     return NextResponse.json({ success: true, post: saved });
   } catch (err) {
     console.error('Post saving error:', err);
@@ -159,6 +163,10 @@ export async function DELETE(request: Request) {
   try {
     const deleted = await deletePost(id);
     revalidatePath('/', 'layout');
+    revalidatePath('/bloq');
+    revalidatePath('/sitemap.xml');
+    revalidatePath('/rss.xml');
+    revalidatePath('/llms.txt');
     return NextResponse.json({ success: deleted });
   } catch (err) {
     return NextResponse.json(

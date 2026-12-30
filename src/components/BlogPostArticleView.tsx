@@ -4,7 +4,7 @@ import { Post } from '@/types';
 import type { Locale } from '@/lib/i18n/config';
 import { translations } from '@/lib/translations';
 import { getAllPostSlugsMap, getLocalizedPostFields } from '@/lib/blog-translator';
-import { generateArticleJsonLd, SITE_CONFIG, slugifyTag } from '@/lib/seo';
+import { buildAutoPostSeo, generateArticleJsonLd, SITE_CONFIG, slugifyTag } from '@/lib/seo';
 import { formatBlogDate } from '@/lib/date';
 import { getPublicPostMetrics } from '@/lib/postMetrics';
 import JsonLd from '@/components/JsonLd';
@@ -63,7 +63,8 @@ export default function BlogPostArticleView({
   locale,
 }: BlogPostArticleViewProps) {
   const t = translations[locale] || translations.en;
-  const loc = getLocalizedPostFields(post, locale);
+  const seo = buildAutoPostSeo(post, locale);
+  const loc = seo.loc;
   const slugsMap = getAllPostSlugsMap(post);
 
   const blogIndexUrl = locale === 'az' ? '/bloq' : `/${locale}/bloq`;
@@ -110,7 +111,8 @@ export default function BlogPostArticleView({
         <div className="relative aspect-video w-full rounded-2xl overflow-hidden border border-amber-500/25 shadow-xl bg-slate-900">
           <Image
             src={post.secondaryImage}
-            alt={caption ? `${caption} — ${loc.title}` : `${loc.title} — Atəş Balıyev`}
+            alt={seo.secondaryImageAlt}
+            title={seo.secondaryImageAlt}
             fill
             sizes="(max-width: 1000px) 100vw, 1000px"
             className="object-cover"
@@ -186,7 +188,8 @@ export default function BlogPostArticleView({
             <div className="relative aspect-video w-full rounded-2xl overflow-hidden border border-amber-500/25 shadow-2xl bg-slate-900">
               <Image
                 src={post.coverImage}
-                alt={`${loc.title} — ${loc.category} | Atəş Balıyev`}
+                alt={seo.coverImageAlt}
+                title={seo.coverImageAlt}
                 fill
                 priority
                 sizes="(max-width: 1000px) 100vw, 1000px"
@@ -345,7 +348,8 @@ export default function BlogPostArticleView({
                       <div className="relative w-full aspect-video rounded-xl overflow-hidden bg-slate-900 border border-slate-800">
                         <Image
                           src={rel.coverImage}
-                          alt={relLoc.title}
+                          alt={`${relLoc.title} — ${relLoc.category} | Atəş Balıyev`}
+                          title={`${relLoc.title} — ${relLoc.category}`}
                           fill
                           sizes="(max-width: 768px) 100vw, 420px"
                           className="w-full h-full object-cover object-center group-hover:scale-105 transition-transform duration-300"

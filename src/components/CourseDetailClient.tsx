@@ -74,17 +74,33 @@ export default function CourseDetailClient({ course }: CourseDetailClientProps) 
   }, [lightboxOpen, totalSlides]);
 
   useEffect(() => {
-    const handleScroll = () => {
+    let rafId = 0;
+    const updateSticky = () => {
+      rafId = 0;
       if (mainCtaRef.current) {
         const rect = mainCtaRef.current.getBoundingClientRect();
-        setShowStickyBar(rect.bottom < 0);
+        setShowStickyBar((prev) => {
+          const next = rect.bottom < 0;
+          return prev === next ? prev : next;
+        });
       } else {
-        setShowStickyBar(window.scrollY > 420);
+        setShowStickyBar((prev) => {
+          const next = window.scrollY > 420;
+          return prev === next ? prev : next;
+        });
+      }
+    };
+    const handleScroll = () => {
+      if (!rafId) {
+        rafId = window.requestAnimationFrame(updateSticky);
       }
     };
     window.addEventListener('scroll', handleScroll, { passive: true });
-    handleScroll();
-    return () => window.removeEventListener('scroll', handleScroll);
+    updateSticky();
+    return () => {
+      window.removeEventListener('scroll', handleScroll);
+      if (rafId) window.cancelAnimationFrame(rafId);
+    };
   }, []);
 
   const toggleModule = (idx: number) => {
@@ -112,7 +128,7 @@ export default function CourseDetailClient({ course }: CourseDetailClientProps) 
   );
 
   return (
-    <div className="bg-[#0B0B0E] text-slate-100 pb-24 sm:pb-28 relative overflow-hidden">
+    <div className="bg-[#0B0B0E] text-slate-100 pb-24 sm:pb-28 relative overflow-x-clip">
       <div className="ambient-glow w-[450px] h-[450px] -top-20 left-[-140px] bg-[#FFB800]/20" />
       <div className="ambient-glow w-[420px] h-[420px] top-[520px] right-[-140px] bg-emerald-500/10" />
 
@@ -137,7 +153,7 @@ export default function CourseDetailClient({ course }: CourseDetailClientProps) 
           {/* LEFT COLUMN: 6-Image Interactive 1:1 Gallery */}
           <div className="lg:col-span-5 space-y-3.5 lg:sticky lg:top-24">
             <div
-              className="relative aspect-square w-full rounded-2xl overflow-hidden border border-[#FFB800]/35 bg-[#0e1017] shadow-[0_8px_40px_rgba(255,184,0,0.12)] group select-none"
+              className="relative aspect-square w-full rounded-2xl overflow-hidden border border-[#FFB800]/35 bg-[#0e1017] shadow-[0_8px_40px_rgba(255,184,0,0.12)] group select-none touch-pan-y"
               onTouchStart={(e) => {
                 touchStartX.current = e.touches[0]?.clientX ?? null;
               }}
@@ -189,7 +205,10 @@ export default function CourseDetailClient({ course }: CourseDetailClientProps) 
               {/* Left / Right Arrows */}
               <button
                 type="button"
-                onClick={goPrevSlide}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  goPrevSlide();
+                }}
                 aria-label="Əvvəlki şəkil"
                 className="absolute left-2.5 top-1/2 -translate-y-1/2 z-20 w-9 h-9 rounded-full bg-black/70 border border-[#FFB800]/35 text-white hover:bg-[#FFB800] hover:text-black transition flex items-center justify-center shadow-lg"
               >
@@ -197,7 +216,10 @@ export default function CourseDetailClient({ course }: CourseDetailClientProps) 
               </button>
               <button
                 type="button"
-                onClick={goNextSlide}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  goNextSlide();
+                }}
                 aria-label="Növbəti şəkil"
                 className="absolute right-2.5 top-1/2 -translate-y-1/2 z-20 w-9 h-9 rounded-full bg-black/70 border border-[#FFB800]/35 text-white hover:bg-[#FFB800] hover:text-black transition flex items-center justify-center shadow-lg"
               >
@@ -657,7 +679,7 @@ export default function CourseDetailClient({ course }: CourseDetailClientProps) 
 
       {/* SECTION G: STICKY BOTTOM BAR */}
       <div
-        className={`fixed bottom-0 inset-x-0 z-50 border-t border-[#FFB800]/35 bg-[#0B0B0E]/95 backdrop-blur-md shadow-[0_-8px_30px_rgba(0,0,0,0.75)] transition-all duration-300 ${
+        className={`fixed bottom-0 inset-x-0 z-40 border-t border-[#FFB800]/35 bg-[#0B0B0E]/95 backdrop-blur-md shadow-[0_-8px_30px_rgba(0,0,0,0.75)] transition-all duration-300 ${
           showStickyBar
             ? 'translate-y-0 opacity-100'
             : 'translate-y-full opacity-0 pointer-events-none'
@@ -696,7 +718,7 @@ export default function CourseDetailClient({ course }: CourseDetailClientProps) 
           role="dialog"
           aria-modal="true"
           aria-label="Şəkil qalereyası"
-          className="fixed inset-0 z-50 bg-black/92 backdrop-blur-md flex items-center justify-center p-3 sm:p-6"
+          className="fixed inset-0 z-[80] bg-black/92 backdrop-blur-md flex items-center justify-center p-3 sm:p-6"
           onClick={() => setLightboxOpen(false)}
         >
           <div

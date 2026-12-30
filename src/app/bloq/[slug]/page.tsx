@@ -2,11 +2,10 @@ import { notFound } from 'next/navigation';
 import { headers } from 'next/headers';
 import { Metadata } from 'next';
 import { getAllPosts, getPostByAnySlug, savePost } from '@/lib/db';
-import { SITE_CONFIG, toAbsoluteUrl } from '@/lib/seo';
+import { buildAutoPostSeo, SITE_CONFIG } from '@/lib/seo';
 import { buildHreflangMap, isSupportedLocale, type Locale } from '@/lib/i18n/config';
 import {
   getAllPostSlugsMap,
-  getLocalizedPostFields,
   translatePostToLocale,
 } from '@/lib/blog-translator';
 import BlogPostArticleView from '@/components/BlogPostArticleView';
@@ -39,25 +38,36 @@ export async function generateMetadata({ params }: BlogPostPageProps): Promise<M
   }
 
   const locale = await resolveRootBlogLocale(post.slug, slug);
-  const loc = getLocalizedPostFields(post, locale);
+  const seo = buildAutoPostSeo(post, locale);
+  const loc = seo.loc;
   const slugsMap = getAllPostSlugsMap(post);
   const canonicalUrl =
     locale === 'az'
       ? `${SITE_CONFIG.url}/bloq/${post.slug}`
       : `${SITE_CONFIG.url}/${locale}/bloq/${loc.slug}`;
-  const ogImage = toAbsoluteUrl(post.coverImage);
+  const ogImages = [
+    {
+      url: seo.coverImageUrl,
+      width: 1200,
+      height: 630,
+      alt: seo.coverImageAlt,
+    },
+    ...(seo.secondaryImageUrl
+      ? [
+          {
+            url: seo.secondaryImageUrl,
+            width: 1200,
+            height: 630,
+            alt: seo.secondaryImageAlt,
+          },
+        ]
+      : []),
+  ];
 
   return {
-    title: `${loc.title} | Atəş Bloq`,
-    description: loc.excerpt,
-    keywords: [
-      ...(loc.tags || []),
-      loc.category,
-      'Atəş Balıyev',
-      'Atəş Bloq',
-      'Atesh Baliyev',
-      'Atesh Studio',
-    ],
+    title: `${seo.seoTitle} | Atəş Bloq`,
+    description: seo.seoDescription,
+    keywords: seo.seoKeywords,
     authors: [{ name: 'Atəş Balıyev (Atesh Baliyev)', url: SITE_CONFIG.url }],
     alternates: {
       canonical: canonicalUrl,
@@ -79,30 +89,23 @@ export async function generateMetadata({ params }: BlogPostPageProps): Promise<M
       },
     },
     openGraph: {
-      title: loc.title,
-      description: loc.excerpt,
-      images: [
-        {
-          url: ogImage,
-          width: 1200,
-          height: 630,
-          alt: `${loc.title} — Atəş Balıyev`,
-        },
-      ],
+      title: seo.seoTitle,
+      description: seo.seoDescription,
+      images: ogImages,
       type: 'article',
       publishedTime: post.createdAt,
       modifiedTime: post.updatedAt || post.createdAt,
       section: loc.category,
-      tags: loc.tags,
+      tags: seo.seoKeywords,
       authors: [SITE_CONFIG.author],
       url: canonicalUrl,
       siteName: 'Atəş Balıyev — Atəş Bloq',
     },
     twitter: {
       card: 'summary_large_image',
-      title: loc.title,
-      description: loc.excerpt,
-      images: [ogImage],
+      title: seo.seoTitle,
+      description: seo.seoDescription,
+      images: [{ url: seo.coverImageUrl, alt: seo.coverImageAlt }],
       creator: '@Baliyews',
     },
   };

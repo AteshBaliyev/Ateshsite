@@ -1,7 +1,7 @@
 import { notFound } from 'next/navigation';
 import { Metadata } from 'next';
 import { getAllPosts, getPostByAnySlug, savePost } from '@/lib/db';
-import { SITE_CONFIG, toAbsoluteUrl } from '@/lib/seo';
+import { buildAutoPostSeo, SITE_CONFIG } from '@/lib/seo';
 import {
   buildHreflangMap,
   isSupportedLocale,
@@ -10,7 +10,6 @@ import {
 } from '@/lib/i18n/config';
 import {
   getAllPostSlugsMap,
-  getLocalizedPostFields,
   translatePostToLocale,
 } from '@/lib/blog-translator';
 import BlogPostArticleView from '@/components/BlogPostArticleView';
@@ -51,21 +50,33 @@ export async function generateMetadata({ params }: LocaleBlogPostPageProps): Pro
     }
   }
 
-  const loc = getLocalizedPostFields(hydratedPost, locale);
+  const seo = buildAutoPostSeo(hydratedPost, locale);
+  const loc = seo.loc;
   const slugsMap = getAllPostSlugsMap(hydratedPost);
   const canonicalUrl = `${SITE_CONFIG.url}/${locale}/bloq/${loc.slug}`;
-  const ogImage = toAbsoluteUrl(hydratedPost.coverImage);
+  const ogImages = [
+    {
+      url: seo.coverImageUrl,
+      width: 1200,
+      height: 630,
+      alt: seo.coverImageAlt,
+    },
+    ...(seo.secondaryImageUrl
+      ? [
+          {
+            url: seo.secondaryImageUrl,
+            width: 1200,
+            height: 630,
+            alt: seo.secondaryImageAlt,
+          },
+        ]
+      : []),
+  ];
 
   return {
-    title: `${loc.title} | Atesh Blog`,
-    description: loc.excerpt,
-    keywords: [
-      ...(loc.tags || []),
-      loc.category,
-      'Atəş Balıyev',
-      'Atesh Baliyev',
-      'Atesh Studio',
-    ],
+    title: `${seo.seoTitle} | Atesh Blog`,
+    description: seo.seoDescription,
+    keywords: seo.seoKeywords,
     authors: [{ name: 'Atəş Balıyev (Atesh Baliyev)', url: SITE_CONFIG.url }],
     alternates: {
       canonical: canonicalUrl,
@@ -87,31 +98,24 @@ export async function generateMetadata({ params }: LocaleBlogPostPageProps): Pro
       },
     },
     openGraph: {
-      title: loc.title,
-      description: loc.excerpt,
+      title: seo.seoTitle,
+      description: seo.seoDescription,
       locale: LOCALE_OPTION_MAP[locale].bcp47,
-      images: [
-        {
-          url: ogImage,
-          width: 1200,
-          height: 630,
-          alt: `${loc.title} — Atesh Studio`,
-        },
-      ],
+      images: ogImages,
       type: 'article',
       publishedTime: hydratedPost.createdAt,
       modifiedTime: hydratedPost.updatedAt || hydratedPost.createdAt,
       section: loc.category,
-      tags: loc.tags,
+      tags: seo.seoKeywords,
       authors: [SITE_CONFIG.author],
       url: canonicalUrl,
       siteName: 'Atəş Balıyev — Atesh Studio',
     },
     twitter: {
       card: 'summary_large_image',
-      title: loc.title,
-      description: loc.excerpt,
-      images: [ogImage],
+      title: seo.seoTitle,
+      description: seo.seoDescription,
+      images: [{ url: seo.coverImageUrl, alt: seo.coverImageAlt }],
       creator: '@Baliyews',
     },
   };

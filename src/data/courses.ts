@@ -110,7 +110,7 @@ export const COURSES: Course[] = [
     highlights: ['0 Kod', '12 Video Dərs', 'Qapalı Telegram + Prompt Bankı'],
     priceAzn: 39,
     originalPriceAzn: 89,
-    demoVideoUrl: '', // <-- Sabah demo YouTube linkini buraya əlavə edin
+    demoVideoUrl: 'https://youtu.be/Q8kqYvdoM_s', // Kursun rəsmi demo videosu (YouTube)
     images: [
       {
         src: '/images/courses/ai-sayt/ai-oyrenmek-kursu-video-ders.png',

@@ -1,6 +1,6 @@
 'use client';
 
-import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
+import React, { createContext, useContext, useState, useEffect, useCallback, startTransition } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import {
   LOCALE_OPTION_MAP,
@@ -190,7 +190,9 @@ export function LanguageProvider({
         }
       }
 
-      router.refresh();
+      startTransition(() => {
+        router.refresh();
+      });
     },
     [pathname, localizedSlugs, router]
   );

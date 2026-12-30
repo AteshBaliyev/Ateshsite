@@ -338,14 +338,15 @@ export default function BlogSection({
                 >
                   <Image
                     src={leadEntry.raw.coverImage}
-                    alt={`${leadEntry.loc.title} - Atəş Balıyev`}
+                    alt={`${leadEntry.loc.title} — ${leadEntry.loc.category} | Atəş Balıyev`}
+                    title={`${leadEntry.loc.title} — ${leadEntry.loc.category}`}
                     fill
                     priority
                     sizes="(max-width: 1024px) 100vw, 50vw"
                     className="object-cover transition-transform duration-500 group-hover:scale-105"
                     unoptimized
                   />
-                  <div className="absolute inset-0 bg-gradient-to-t from-[#080a11]/90 via-transparent to-transparent" />
+                  <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#080a11]/90 via-transparent to-transparent" />
                   <div className="absolute top-3 left-3 flex items-center gap-2">
                     <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-amber-500 text-black text-[10px] font-extrabold uppercase tracking-wide shadow-lg">
                       <Flame className="w-3 h-3" />
@@ -450,7 +451,8 @@ export default function BlogSection({
                     >
                       <Image
                         src={raw.coverImage}
-                        alt={`${loc.title} - Atəş Balıyev`}
+                        alt={`${loc.title} — ${loc.category} | Atəş Balıyev`}
+                        title={`${loc.title} — ${loc.category}`}
                         fill
                         sizes="(max-width: 640px) 112px, 180px"
                         className="object-cover transition-transform duration-500 group-hover:scale-105"
