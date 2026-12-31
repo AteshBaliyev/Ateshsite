@@ -11,6 +11,7 @@ export const COURSES_TELEGRAM_CHANNEL_URL = 'https://t.me/Baliyews';
 
 export interface CourseImage {
   src: string;
+  thumbSrc?: string;
   alt: string;
   captionTitle: string;
   badge?: string;
@@ -113,37 +114,43 @@ export const COURSES: Course[] = [
     demoVideoUrl: 'https://youtu.be/Q8kqYvdoM_s', // Kursun rəsmi demo videosu (YouTube)
     images: [
       {
-        src: '/images/courses/ai-sayt/ai-oyrenmek-kursu-video-ders.png',
+        src: '/images/courses/ai-sayt/ai-oyrenmek-kursu-video-ders.webp',
+        thumbSrc: '/images/courses/ai-sayt/ai-oyrenmek-kursu-video-ders-thumb.webp',
         alt: 'AI öyrənmək kursu - video kurs 56 faiz endirim',
         captionTitle: '12 Praktiki Video Dərs • 0 Kod Biliyi',
         badge: '-56% ENDİRİM',
       },
       {
-        src: '/images/courses/ai-sayt/kodsuz-sayt-yaratmaq-ai-ferq.png',
+        src: '/images/courses/ai-sayt/kodsuz-sayt-yaratmaq-ai-ferq.webp',
+        thumbSrc: '/images/courses/ai-sayt/kodsuz-sayt-yaratmaq-ai-ferq-thumb.webp',
         alt: '0 kod biliyi ilə süni intellektlə peşəkar sayt yaratmaq',
         captionTitle: 'Kod Yazmadan Peşəkar Dizayn Fərqi',
         badge: 'VİBE CODİNG',
       },
       {
-        src: '/images/courses/ai-sayt/suni-intellekt-kursu-telegram-qrup.png',
+        src: '/images/courses/ai-sayt/suni-intellekt-kursu-telegram-qrup.webp',
+        thumbSrc: '/images/courses/ai-sayt/suni-intellekt-kursu-telegram-qrup-thumb.webp',
         alt: 'Qapalı Telegram qrupu 12 video dərs və hazır prompt bankı',
         captionTitle: 'Qapalı Telegram Qrupu + Hazır Prompt Bankı',
         badge: 'ÖMÜRLÜK GİRİŞ',
       },
       {
-        src: '/images/courses/ai-sayt/3-addimda-ai-ile-sayt-qur.png',
+        src: '/images/courses/ai-sayt/3-addimda-ai-ile-sayt-qur.webp',
+        thumbSrc: '/images/courses/ai-sayt/3-addimda-ai-ile-sayt-qur-thumb.webp',
         alt: '3 addımda süni intellektlə ilk saytını qur',
         captionTitle: '3 Addımda İlk Biznes Saytını Qur',
         badge: '1 SAATA HAZIR',
       },
       {
-        src: '/images/courses/ai-sayt/ai-ile-hazirlanan-sayt-numuneleri.png',
+        src: '/images/courses/ai-sayt/ai-ile-hazirlanan-sayt-numuneleri.webp',
+        thumbSrc: '/images/courses/ai-sayt/ai-ile-hazirlanan-sayt-numuneleri-thumb.webp',
         alt: 'AI ilə hazırlanan biznes saytı, onlayn mağaza və portfolio nümunələri',
         captionTitle: 'Real Biznes, Mağaza və Portfolio Nümunələri',
         badge: 'PORTFOLİO',
       },
       {
-        src: '/images/courses/ai-sayt/ai-sayt-kursu-start-endirimi-39-azn.png',
+        src: '/images/courses/ai-sayt/ai-sayt-kursu-start-endirimi-39-azn.webp',
+        thumbSrc: '/images/courses/ai-sayt/ai-sayt-kursu-start-endirimi-39-azn-thumb.webp',
         alt: 'Süni intellekt kursu start endirimi 39 AZN',
         captionTitle: 'Start Endirimi: 89 AZN yerinə 39 AZN',
         badge: '39 AZN',

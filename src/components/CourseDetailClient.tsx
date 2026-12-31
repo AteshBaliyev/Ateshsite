@@ -73,6 +73,23 @@ export default function CourseDetailClient({ course }: CourseDetailClientProps) 
     });
   }, [course.id, course.title, course.priceAzn]);
 
+  // Quietly warm only the adjacent WebP slide after mount so swiping feels instant without hurting initial LCP
+  useEffect(() => {
+    if (typeof window === 'undefined' || totalSlides < 2) return;
+    const preload = (idx: number) => {
+      const target = course.images[idx];
+      if (!target?.src) return;
+      const img = new window.Image();
+      img.decoding = 'async';
+      img.src = target.src;
+    };
+    const timer = window.setTimeout(() => {
+      preload((activeSlide + 1) % totalSlides);
+      if (activeSlide > 0) preload(activeSlide - 1);
+    }, 350);
+    return () => window.clearTimeout(timer);
+  }, [activeSlide, totalSlides, course.images]);
+
   useEffect(() => {
     const handleKey = (e: KeyboardEvent) => {
       if (!lightboxOpen) return;
@@ -255,7 +272,7 @@ export default function CourseDetailClient({ course }: CourseDetailClientProps) 
                     }`}
                   >
                     <CourseMediaFrame
-                      src={img.src}
+                      src={img.thumbSrc || img.src}
                       alt={img.alt}
                       index={idx}
                       sizes="90px"

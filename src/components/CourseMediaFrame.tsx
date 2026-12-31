@@ -82,6 +82,7 @@ export default function CourseMediaFrame({
       title={captionTitle || alt}
       fill
       priority={priority}
+      fetchPriority={priority ? 'high' : undefined}
       sizes={sizes}
       onError={() => setFailed(true)}
       className={className}
