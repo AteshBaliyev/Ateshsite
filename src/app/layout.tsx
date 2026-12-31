@@ -7,6 +7,7 @@ import Footer from '@/components/Footer';
 import WhatsAppTelegramFloat from '@/components/WhatsAppTelegramFloat';
 import FirebaseAnalytics from '@/components/FirebaseAnalytics';
 import SiteAnalyticsTracker from '@/components/SiteAnalyticsTracker';
+import MetaPixel from '@/components/MetaPixel';
 import { SITE_CONFIG, generateCompositeJsonLd } from '@/lib/seo';
 import { safeJsonLdStringify } from '@/lib/security';
 import { isSupportedLocale, LOCALE_OPTION_MAP, type Locale } from '@/lib/i18n/config';
@@ -175,6 +176,7 @@ export default async function RootLayout({
           <WhatsAppTelegramFloat />
           <SiteAnalyticsTracker />
           <FirebaseAnalytics />
+          <MetaPixel />
         </LanguageProvider>
       </body>
     </html>

@@ -331,6 +331,22 @@ export function trackOrderClick(packageName: string, priceAzn: number): void {
       //   }),
       //   keepalive: true,
       // });
+      // Meta Pixel conversion event for WhatsApp course registration clicks
+      const win = window as Window & {
+        fbq?: (
+          command: 'track',
+          eventName: string,
+          params?: Record<string, unknown>
+        ) => void;
+      };
+      if (typeof win.fbq === 'function') {
+        win.fbq('track', 'Lead', {
+          content_name: packageName,
+          content_category: 'Course',
+          value: priceAzn,
+          currency: 'AZN',
+        });
+      }
       console.info('[Atesh Course Order]', { packageName, priceAzn });
     }
   } catch {

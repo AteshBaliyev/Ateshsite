@@ -31,6 +31,7 @@ import {
   type Course,
 } from '@/data/courses';
 import { extractYouTubeVideoId } from '@/lib/youtube';
+import { trackMetaEvent } from '@/components/MetaPixel';
 import CourseMediaFrame from '@/components/CourseMediaFrame';
 
 interface CourseDetailClientProps {
@@ -61,6 +62,16 @@ export default function CourseDetailClient({ course }: CourseDetailClientProps) 
   const goNextSlide = () => {
     setActiveSlide((prev) => (prev + 1) % totalSlides);
   };
+
+  useEffect(() => {
+    trackMetaEvent('ViewContent', {
+      content_name: course.title,
+      content_ids: [course.id],
+      content_type: 'product',
+      value: course.priceAzn,
+      currency: 'AZN',
+    });
+  }, [course.id, course.title, course.priceAzn]);
 
   useEffect(() => {
     const handleKey = (e: KeyboardEvent) => {
